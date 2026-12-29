@@ -69,7 +69,7 @@ export interface PortReading {
 const CONJUGATE: Record<PortDirection, PortDirection> = { in: 'out', out: 'in', inout: 'inout' };
 
 /** Attributes every element has for MEMO's own bookkeeping, which say nothing about what it is. */
-export const BOOKKEEPING_ATTRIBUTES = new Set(['label', 'usageType', 'providedId', 'isReference', 'uuid', 'shortDescription', 'sourceReference']);
+export const BOOKKEEPING_ATTRIBUTES = new Set(['label', 'usageType', 'providedId', 'isReference', 'refersTo', 'uuid', 'shortDescription', 'sourceReference']);
 
 const kindIndexes = new WeakMap<MemoModelDTO, Map<string, KindDefinitionDTO>>();
 function kindsByName(model: MemoModelDTO): Map<string, KindDefinitionDTO> {

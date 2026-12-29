@@ -23,7 +23,7 @@ the checkout.
 
 ## What the example shows
 
-GPCA is deliberately broader than a diagram demo. Its catalog covers the
+GPCA is deliberately broader than a diagram demo. Its model covers the
 clinical context, operational scenarios, requirements, functional behavior,
 logical, physical and software architecture, safety risk, cybersecurity,
 verification and validation, and document views. `gpca_trace.sysml` connects
@@ -52,14 +52,16 @@ authoritative direction.
 
 ## Read the model in a useful order
 
-| Read this | To answer | Files (under `model/catalog/`) |
+| Read this | To answer | Files |
 | --- | --- | --- |
-| Context and operational catalog | Who uses the pump, where, and what can go wrong in use? | `gpca_context.sysml`, `gpca_operational.sysml` |
-| System and behavior catalog | What should happen for a bolus, an alarm, or startup? | `gpca_system.sysml`, `gpca_behavior_actions.sysml`, `gpca_behavior_modes.sysml` |
-| Requirements catalog | Which measurable claims constrain that behavior? | `gpca_requirements.sysml` |
-| Architecture and interfaces | Which hardware and software own the behavior and exchange information? | `gpca_architecture.sysml`, `gpca_interfaces.sysml`, `gpca_physical.sysml` |
-| Risk and cybersecurity catalog | What harm or compromise is controlled, and by what? | `gpca_risk.sysml`, `gpca_cybersecurity.sysml` |
-| Verification and trace catalog | What proves each claim, and what is still unconnected? | `gpca_verification.sysml`, `gpca_trace.sysml` |
+| Context and operational model | Who uses the pump, where, and what can go wrong in use? | `model/sos/arch/operational/` |
+| System and behavior | What should happen for a bolus, an alarm, or startup? | `arch/functional/` |
+| Requirements | Which measurable claims constrain that behavior? | `assurance/requirements/` |
+| Architecture and interfaces | Which hardware and software own the behavior and exchange information? | `arch/logical/`, `arch/hardware/` |
+| Risk and cybersecurity | What harm or compromise is controlled, and by what? | `assurance/risk/`, `assurance/cybersecurity/` |
+| Verification and trace | What proves each claim, and what is still unconnected? | `assurance/verification/`, `assurance/traceability/` |
+
+Except for the first row, the folders are under `model/systems/gpca_pump/`.
 
 Do not start by reading every file. Choose one question, find the named element
 in the explorer, and follow its typed relationships in both directions. Repeat
@@ -85,9 +87,9 @@ The model sits under `model/` in the memo-gpca-example checkout, and the GPCA
 methodology it selects under `methodology/`. `@memoarchitect/ontology` 0.26.2
 and earlier also bundle a copy at `examples/gpca-pump`; when that copy is
 present, `--example gpca` opens it as a disposable copy instead, so edits last
-only for the session. The `catalog` directory owns the
-elements, `gpca_trace.sysml` owns cross-layer connections, and
-`catalog/viewpoints` holds the purpose-built views, including document views so
+only for the session. `model/sos/` and `model/systems/gpca_pump/` own the
+elements, `assurance/traceability/gpca_trace.sysml` owns cross-layer connections, and
+`viewpoints/` holds the purpose-built views, including document views so
 review artifacts come from the same source rather than a second record system.
 
 For neutral renderer fixtures that use no MEMO types, see the

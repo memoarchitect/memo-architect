@@ -112,12 +112,12 @@ function relatedIds(model: MemoModelDTO, type: string): Map<string, string[]> {
 
 /**
  * Build the scene for one capture. `captureId` selects which ScreenCapture is the
- * backdrop; when omitted the first capture in the model is used, so a view that
- * exposes a single screen needs no extra configuration.
+ * backdrop; when omitted it is the capture of `screenId`, the screen the view is
+ * about, and without either the first capture in the model.
  */
 export function computeScreenLayout(
     model: MemoModelDTO,
-    options: { captureId?: string } = {},
+    options: { captureId?: string; screenId?: string } = {},
 ): ScreenLayoutScene {
     const elements = Object.values(model.elements ?? {});
     const byId = new Map(elements.map(e => [e.id, e]));
@@ -125,7 +125,10 @@ export function computeScreenLayout(
     const captures = elements.filter(e => e.kind === 'ScreenCapture');
     const capture = options.captureId
         ? captures.find(c => c.id === options.captureId)
-        : captures[0];
+        : options.screenId ? captureForScreen(model, options.screenId) : captures[0];
+    if (!capture && options.screenId) {
+        return { nodes: [], emptyReason: `"${byId.get(options.screenId)?.name ?? options.screenId}" has no ScreenCapture.` };
+    }
     if (!capture) {
         return { nodes: [], emptyReason: 'No ScreenCapture in this view.' };
     }

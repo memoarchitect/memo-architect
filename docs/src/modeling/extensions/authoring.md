@@ -57,8 +57,8 @@ package memo_extension_fieldbus_core {
 ```
 
 Start from the `template/` extension in the ontology package, which has this
-shape already. To use the extension in a project, add it with
-`memo install <path or git URL>` and publicly import its facade from
+shape already. Give it a `package.json` with a name and a version. To use the
+extension in a project, add it with `memo install <path or git URL>` and publicly import its facade from
 the project's method-binding package, as for any [shipped extension](index.md).
 
 ## Check it

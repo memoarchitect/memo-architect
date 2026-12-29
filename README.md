@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <code>memo-architect 1.1.0</code> &middot; MIT &middot; System-as-Code MBSE &middot;
+  <code>memo-architect 1.2.0</code> &middot; MIT &middot; System-as-Code MBSE &middot;
   ISO 14971 &middot; IEC 62304 &middot; IEC 62366 &middot; FDA Cybersecurity &middot; ISO/IEC/IEEE 42010
 </p>
 
@@ -27,7 +27,7 @@
 
 ---
 
-> **1.1.0 Stable Release (SemVer).** Installs matching `@memoarchitect/ontology@1.1.0` and `@memoarchitect/tools@1.1.0` automatically — one install gives you the complete stack.
+> **1.2.0 Stable Release (SemVer).** Installs matching `@memoarchitect/ontology@1.2.0` and `@memoarchitect/tools@1.2.0` automatically — one install gives you the complete stack.
 
 ## MEMO on the web
 
@@ -209,6 +209,6 @@ The Zensical documentation is published at **[memoarchitect.com/memo-architect](
 
 ## License
 
-MIT © 2026 memoarchitect
+MIT © 2026 memoarchitect. [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) names the work of others that the package contains.
 
 See [documentation development and rollback](PUBLISHING.md).

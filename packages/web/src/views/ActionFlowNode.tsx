@@ -613,14 +613,15 @@ function ActionFlowLaneLabelNodeInner({ data, positionAbsoluteX, positionAbsolut
                 style={{
                     writingMode: column ? 'horizontal-tb' : 'vertical-rl',
                     transform: column ? undefined : 'rotate(180deg)',
-                    padding: column ? '6px 12px' : '12px 6px',
+                    padding: column ? '0 6px' : '12px 6px',
                     fontSize: FONT.xs,
                     fontWeight: 700,
                     color: inkColor(d.color),
                     // The lane's title is an element's name, shown exactly as the model writes it.
-                    // One longer than its row wraps inside it.
-                    whiteSpace: column ? 'nowrap' : 'normal',
-                    maxHeight: column ? undefined : '100%',
+                    // One longer than its lane wraps inside it: two lines fit the header strip of a column.
+                    ...(column
+                        ? { maxWidth: '100%', minHeight: LANE_HEADER, boxSizing: 'border-box', lineHeight: 1.15, display: 'flex', alignItems: 'center' }
+                        : { maxHeight: '100%' }),
                     textAlign: 'center',
                     // A label at its home position sits in the lane's reserved
                     // header strip, so it must not mask the start/control edge

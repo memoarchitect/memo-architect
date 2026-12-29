@@ -210,3 +210,15 @@ describe('geometry view — helpers', () => {
         expect(toFrame(parent, child)).toEqual({ x: 0.35, y: 0.4, width: 0.25, height: 0.2 });
     });
 });
+
+describe('the screen a view is about', () => {
+    it('draws the capture of that screen, not the first capture of the model', () => {
+        expect(computeScreenLayout(model, { screenId: 'settingsScreen' }).capture?.id).toBe('capSettings');
+    });
+
+    it('says that a screen has no capture instead of drawing another screen', () => {
+        const scene = computeScreenLayout(model, { screenId: 'rate' });
+        expect(scene.capture).toBeUndefined();
+        expect(scene.emptyReason).toContain('"rate"');
+    });
+});

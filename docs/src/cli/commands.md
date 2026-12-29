@@ -17,7 +17,7 @@ Run the commands from your project root (the directory containing `model/methodo
 |---|---|
 | `memo init <dir>` | Scaffold a new 1.0 SoS + per-system project (`--no-install`, `--toolchain.compiler`). |
 | `memo config get \| set \| unset` | View or set user/project settings (`--project`), such as `compiler` (`sysml-toolkit` / `syside`) or `syside.python`. |
-| `memo install [source]` | Install locked MEMO content or add an extension package from npm, git, or a local path. |
+| `memo install [source]` | Install locked MEMO content, or add a package as a dependency from npm, Sysand, git or a local path. |
 | `memo lock` / `upgrade [version]` | Re-lock ontology/extension pins or upgrade Architect, Tools, and Ontology together. |
 | `memo convert` | Migrate project files to the current MEMO layout. |
 | `memo --list` / `examples` | List bundled and local reference examples. |
@@ -53,7 +53,7 @@ Run the commands from your project root (the directory containing `model/methodo
 | `memo status get \| set` | Read or update element lifecycle status (`proposed`, `inReview`, `reviewed`, `released`). |
 | `memo element identities \| write` | Inspect stable element identities or write element updates. |
 | `memo interfaces <a> <b>` | Query every interface between two parts across any layer. |
-| `memo anatomy generate` | Generate anatomy packages from project selectors. |
+| `memo migrate-packages [dir]` | Move a project from before 1.2 to the separate packages: imports, dependencies and anatomy. |
 | `memo new requirement \| rule \| kind \| package \| plugin` | Scaffold EARS requirements, rules, ontology kinds, packages, or plugins. |
 | `memo ids rebase` | Renumber colliding IDs across Git branches. |
 | `memo migrate-layout` | Migrate legacy `.viewlayout` sidecars into native SysML views. |

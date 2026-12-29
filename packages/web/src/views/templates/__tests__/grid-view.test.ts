@@ -44,6 +44,17 @@ describe('buildGridTable', () => {
         expect(sections[0].rows).toHaveLength(2);
     });
 
+    it('shows the value itself where a row takes it from another element', () => {
+        const item = el('item', { attributes: { use: 'UseKind::codeImport' } });
+        const version = el('version', { attributes: { use: 'item.use', other: 'gone.use', open: 'item.safety' } });
+        const [section] = buildGridTable([version], {
+            relationships: [], element: () => undefined, named: name => (name === 'item' ? item : undefined),
+        });
+        expect(section.rows[0].values[section.columns.indexOf('use')]).toBe('codeImport');
+        expect(section.rows[0].values[section.columns.indexOf('other')]).toBe('gone.use');
+        expect(section.rows[0].values[section.columns.indexOf('open')]).toBeUndefined();
+    });
+
     it('derives columns from attributes, skipping prose, and unqualifies enums', () => {
         const sections = buildGridTable([fm('fm1', 60, 'catastrophic')]);
         const s = sections[0];

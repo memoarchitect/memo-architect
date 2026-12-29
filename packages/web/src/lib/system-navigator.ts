@@ -1,10 +1,11 @@
 // ─── Drilling through a system's structure ───────────────────────────────────
 //
-// SoS -> system -> subsystem -> component. A part USAGE is a place; the definition it is typed by
-// is what it is made of, so drilling from a usage goes into that definition's parts. Which
+// SoS -> system -> subsystem -> component. A part USAGE is a place, made of the parts written inside it
+// and of those of the definition it is typed by, so drilling from a usage shows both. Which
 // definition a usage is typed by is memo-tools' answer (`workspaceMembership.definitionOf`, the one
 // the workspace closure used), never a match of a type name here. A usage whose type is not in the
-// model is a leaf, and a definition with no part usages is a leaf.
+// model is a leaf. A definition that owns no parts is read in the one usage that writes them; with none, or with
+// several, it is a leaf.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { MemoElement, MemoModelDTO } from '@engine/browser';
@@ -29,22 +30,27 @@ export function drillTarget(model: MemoModelDTO, id: string): string | undefined
 
 const isPart = (element: MemoElement) => element.construct === 'part' && !element.isDefinition;
 
-/** The part usages a definition owns, in name order. */
-function partsOf(model: MemoModelDTO, definitionId: string): MemoElement[] {
-    return Object.values(model.elements)
-        .filter(element => element.owner === definitionId && isPart(element))
-        .sort((a, b) => a.name.localeCompare(b.name));
+/** The part usages an element is made of, in name order. A usage's own part stands for its definition's of the same name. */
+function partsOf(model: MemoModelDTO, id: string): MemoElement[] {
+    const owned = (owner: string | undefined) => (owner ? Object.values(model.elements).filter(element => element.owner === owner && isPart(element)) : []);
+    const definition = drillTarget(model, id);
+    const inherited = owned(definition);
+    let own = definition === id ? [] : owned(id);
+    if (definition === id && inherited.length === 0) {
+        const usages = new Set(Object.entries(model.workspaceMembership?.definitionOf ?? {}).filter(([, of]) => of === id).map(([usage]) => usage));
+        const written = usages.size === 0 ? [] : Object.values(model.elements).filter(element => element.owner && usages.has(element.owner) && isPart(element));
+        if (new Set(written.map(element => element.owner)).size === 1) own = written;
+    }
+    const names = new Set(own.map(part => part.name));
+    return [...own, ...inherited.filter(part => !names.has(part.name))].sort((a, b) => a.name.localeCompare(b.name));
 }
 
-const nodeOf = (model: MemoModelDTO, element: MemoElement): NavigatorNode => {
-    const into = drillTarget(model, element.id);
-    return { id: element.id, name: element.name, kind: element.kind, into, hasChildren: !!into && partsOf(model, into).length > 0 };
-};
+const nodeOf = (model: MemoModelDTO, element: MemoElement): NavigatorNode =>
+    ({ id: element.id, name: element.name, kind: element.kind, into: drillTarget(model, element.id), hasChildren: partsOf(model, element.id).length > 0 });
 
 /** What drilling into `id` shows. */
 export function childrenOf(model: MemoModelDTO, id: string): NavigatorNode[] {
-    const into = drillTarget(model, id);
-    return into ? partsOf(model, into).map(part => nodeOf(model, part)) : [];
+    return partsOf(model, id).map(part => nodeOf(model, part));
 }
 
 /**

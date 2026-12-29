@@ -1,7 +1,7 @@
 // ─── pack-standalone ──────────────────────────────────────────────────────────
 //
 // Builds Architect against its published dependencies, packs Architect locally, downloads the exact
-// dependency tarballs, and verifies all three together.
+// dependency tarballs, and verifies them together.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { spawnSync } from 'node:child_process';
@@ -34,8 +34,10 @@ mkdirSync(OUT, { recursive: true });
 console.log(`▸ Packing ${manifest.name}`);
 sh('pnpm', ['pack', '--pack-destination', OUT], ROOT);
 
-const spec = name => `${name}@${manifest.dependencies[name]}`;
-sh('npm', ['pack', spec('@memoarchitect/ontology'), spec('@memoarchitect/tools')], OUT);
+// Tools depends on every other MEMO package, so its manifest names the versions.
+const tools = JSON.parse(readFileSync(join(ROOT, 'node_modules', '@memoarchitect', 'tools', 'package.json'), 'utf8'));
+const packages = Object.entries({ ...tools.dependencies, [tools.name]: tools.version }).filter(([name]) => name.startsWith('@memoarchitect/'));
+sh('npm', ['pack', ...packages.map(([name, version]) => `${name}@${version}`)], OUT);
 
 writeFileSync(join(OUT, 'README.md'), `# MEMO npm distribution
 
@@ -50,7 +52,7 @@ npm install @memoarchitect/architect
 For these local tarballs:
 
 \`\`\`bash
-npm install ./memoarchitect-ontology-*.tgz ./memoarchitect-tools-*.tgz ./memoarchitect-architect-*.tgz
+npm install ./memoarchitect-*.tgz
 \`\`\`
 
 Dependency direction is:
@@ -85,5 +87,5 @@ try {
 }
 
 const count = readdirSync(OUT).filter(file => file.endsWith('.tgz')).length;
-if (count !== 3) { console.error(`✖ expected 3 tarballs in ${OUT}, found ${count}`); process.exit(1); }
-console.log(`✓ Three verified npm tarballs in ${OUT}`);
+if (count !== packages.length + 1) { console.error(`✖ expected ${packages.length + 1} tarballs in ${OUT}, found ${count}`); process.exit(1); }
+console.log(`✓ ${count} verified npm tarballs in ${OUT}`);

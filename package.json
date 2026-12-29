@@ -1,6 +1,6 @@
 {
   "name": "@memoarchitect/architect",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Architecture-centric, federated MBSE workbench & DHF generator for regulated medical devices — live browser diagrams, traceability, BOM/SBOM import, V&V workflows, and Word/PDF export",
   "homepage": "https://memoarchitect.com/memo-architect/",
   "type": "module",
@@ -25,10 +25,11 @@
     "lib/",
     "viewer/",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "THIRD-PARTY-NOTICES.md"
   ],
   "scripts": {
-    "build": "pnpm run generate:notation && pnpm run check:cache && pnpm run build:client && pnpm run check:bundle && pnpm run build:client:standalone && pnpm run build:viewer && pnpm run build:cli",
+    "build": "node scripts/third-party-notices.mjs && pnpm run generate:notation && pnpm run check:cache && pnpm run build:client && pnpm run check:bundle && pnpm run build:client:standalone && pnpm run build:viewer && pnpm run build:cli",
     "generate:notation": "node scripts/generate-notation-registry.mjs",
     "prepack": "pnpm run clean && pnpm run build",
     "build:client": "vite build --config packages/web/vite.config.ts",
@@ -56,8 +57,8 @@
     "check:budgets": "node scripts/runtime-budgets.mjs"
   },
   "dependencies": {
-    "@memoarchitect/ontology": "1.1.0",
-    "@memoarchitect/tools": "1.1.0",
+    "@memoarchitect/ontology": "1.2.0",
+    "@memoarchitect/tools": "1.2.0",
     "chalk": "^5.3.0",
     "chokidar": "^4.0.0",
     "class-variance-authority": "^0.7.1",
@@ -74,6 +75,7 @@
     "yaml": "^2.9.1"
   },
   "devDependencies": {
+    "@memoarchitect/extension-risk-analysis": "1.2.0",
     "@dagrejs/dagre": "^2.0.0",
     "@maxgraph/core": "^0.24.0",
     "@monaco-editor/react": "^4.7.0",

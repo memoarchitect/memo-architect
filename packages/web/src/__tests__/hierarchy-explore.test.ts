@@ -9,6 +9,7 @@ import {
     exploreBreadcrumb,
     exploreDirectChildren,
     exploreFunctionsTreeForNode,
+    exploreGroupedSystems,
     exploreInterfaces,
     exploreNodeInfo,
     exploreRoots,
@@ -389,4 +390,18 @@ it('renders scoped flow steps as an operative preview and prefers a saved diagra
     expect(exploreBehaviorOverview(model, 'sos').functionalFlows).toEqual([]);
     model.diagrams = [{ ...preview[0], id: 'saved', diagramType: 'ffd' }];
     expect(exploreBehaviorOverview(model, 'pump').functionalFlows.map(d => d.id)).toEqual(['saved']);
+});
+
+it('lists in a system of systems inside another only the systems it holds', () => {
+    const model = makeSampleModel();
+    const system = (id: string, kind = 'System') => { model.elements[id] = { ...model.elements.pump, id, name: id, kind }; };
+    system('Delivery', 'SystemOfSystems'); system('Warmer'); system('Records');
+    model.workspaceMembership!.workspaces.push(
+        { root: 'Delivery', name: 'Delivery', scope: 'sos', parents: ['sos'] } as never,
+        { root: 'Warmer', name: 'Warmer', scope: 'system', parents: ['Delivery'] } as never,
+        { root: 'Records', name: 'Records', scope: 'system', parents: [] } as never,
+    );
+    const names = (id: string) => { const { internalGroups, externalGroups } = exploreGroupedSystems(model, id); return [...internalGroups, ...externalGroups].flatMap(group => group.systems.map(card => card.name)).sort(); };
+    expect(names('Delivery')).toEqual(['Warmer']);
+    expect(names('sos')).toEqual(expect.arrayContaining(['Records', 'Warmer']));
 });

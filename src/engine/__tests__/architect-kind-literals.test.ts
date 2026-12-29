@@ -3,10 +3,13 @@
 // by the ontology or by an extension a project can import.
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { createRequire } from 'node:module';
+import { dirname, join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { compiledExample, compilerConfigured, EXAMPLES, examplesPresent } from '@memoarchitect/tools/testing';
+import { compiledExample, compilerConfigured, examplesPresent } from '@memoarchitect/tools/testing';
 
+// The extension whose kinds the risk pages show, as a package of its own.
+const riskAnalysis = dirname(createRequire(import.meta.url).resolve('@memoarchitect/extension-risk-analysis/package.json'));
 const web = resolve(__dirname, '../../../packages/web/src');
 
 function sources(dir: string, wanted = /(?<!\.test)\.tsx?$/): string[] {
@@ -26,7 +29,7 @@ describe.runIf(compilerConfigured && examplesPresent && existsSync(web))('the ki
         const { registries } = await compiledExample('temperature-alarm');
         const declared = new Set(registries?.kindRegistry?.kindNames() ?? []);
         expect(declared.size).toBeGreaterThan(50);
-        for (const path of sources(resolve(EXAMPLES, '../extensions'), /\.sysml$/)) {
+        for (const path of sources(riskAnalysis, /\.sysml$/)) {
             for (const [, name] of readFileSync(path, 'utf8').matchAll(/\b(?:part|item|action|requirement|use case) def (\w+)/g)) declared.add(name);
         }
         const undeclared = literals.filter(literal => !declared.has(literal.kind)).map(literal => `${literal.file}: ${literal.kind}`);

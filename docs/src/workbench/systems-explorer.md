@@ -9,7 +9,7 @@ Open **Nested System Explorer** to navigate from a System of Systems down throug
 ![Nested System Explorer](../images/screenshots/nested-system-explorer.png)
 
 - **System Picker:** Switch between the System of Systems and any constituent system using the tree dropdown.
-- **Layer Filter:** Filter the decomposition by `All layers`, `Logical`, `Hardware`, or `Software`.
+- **One layer at a time:** See the `Logical` parts, the `Hardware`, or the `Software`. The layers are never mixed.
 - **Focus Mode:** Click **Focus Mode** to hide surrounding panels and expand the diagram full-screen. Single-clicking any child box drills directly into its internal diagram; press `Esc` or click **Exit Focus** to return.
 
 ## Logical, Software & Hardware Views

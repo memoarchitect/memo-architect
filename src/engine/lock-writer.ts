@@ -8,7 +8,7 @@
 import { writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
-    checksumRoot, compareVersions, LOCK_FILENAME,
+    checksumRoot, compareVersions, contentPackageName, LOCK_FILENAME,
     type LockableDependency, type LockableRoot, type OntologyLock,
 } from '@memoarchitect/tools';
 
@@ -90,9 +90,10 @@ export function createLockFile(
         );
     }
 
-    // The primary is the package the project imports most directly. Ties break
-    // by name so the lock is byte-stable across runs.
-    const primary = [...roots].sort(
+    // The primary is the ontology: the methodology and the extensions are packages
+    // that build on it. A project on another ontology has the package it imports most
+    // directly, with ties broken by name so the lock is byte-stable across runs.
+    const primary = byName.get(contentPackageName()) ?? [...roots].sort(
         (a, b) => a.importDepth - b.importDepth || a.packageName.localeCompare(b.packageName),
     )[0];
 

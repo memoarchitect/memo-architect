@@ -265,11 +265,35 @@ describe('ModelDrillDownCanvas', () => {
         expect(ibdGraph(fleet, { focus: 'board', tree }).nodes.map(({ id }) => id)).toEqual(['board', 'chip', 'spare']);
     });
 
-    it('keeps one family with what leads down to it', () => {
+    it('keeps one family, and starts at the hardware or software that realizes a system', () => {
         const hardware = structureTree(fleet, 'hardware');
-        expect([held('fleet', hardware), held('mower', hardware), held('drive', hardware)]).toEqual([['mower'], ['drive'], ['drive-hw']]);
+        expect([held('fleet', hardware), held('mower', hardware), held('drive', hardware)]).toEqual([['drive-hw'], ['drive-hw'], ['drive-hw']]);
+        expect([hardware.topsOf('mower'), hardware.topsOf('board'), hardware.topsOf('sweeper'), tree.topsOf('mower')]).toEqual([['drive-hw'], ['board'], [], ['mower']]);
         expect(held('mower', structureTree(fleet, 'software'))).toEqual(['mower-sw']);
         expect(held('mower', structureTree(fleet, 'logical'))).toEqual(['blade', 'drive']);
+        // A system is logical itself, so one without logical parts is still listed.
+        expect(held('fleet', structureTree(fleet, 'logical'))).toEqual(['mower', 'sweeper']);
+    });
+
+    it('lists a system that a group names in the group, and not beside it', () => {
+        const { workspaces, ...rest } = fleet.workspaceMembership!;
+        const group = { ...fleet.elements.sweeper, id: 'cleaners', name: 'Cleaners' } as MemoElement;
+        const model = { ...fleet, elements: { ...fleet.elements, cleaners: group }, workspaceMembership: { ...rest, workspaces: [
+            ...workspaces.map(at => at.root === 'sweeper' ? { ...at, parents: ['fleet', 'cleaners'] } : at), { root: 'cleaners', scope: 'virtual', name: 'Cleaners', parents: ['fleet'] },
+        ] } } as typeof fleet;
+        expect(held('fleet', structureTree(model, 'logical'))).toEqual(['cleaners', 'mower']);
+        expect(held('cleaners', structureTree(model, 'logical'))).toEqual(['sweeper']);
+    });
+
+    it('puts no logical part beside the hardware a system has of its own', () => {
+        const item = (id: string, extra: Partial<MemoElement>) => ({ ...fleet.elements['drive-hw'], id, name: id, ...extra }) as MemoElement;
+        const link = (type: string, sourceId: string, targetId: string) => ({ ...fleet.relationships[0], id: `${type} ${sourceId} ${targetId}`, type, sourceId, targetId });
+        const model = { ...fleet, elements: { ...fleet.elements, 'mower-hw': item('mower-hw', {}), 'blade-hw': item('blade-hw', { kind: 'HardwareComponent' }) },
+            relationships: [...fleet.relationships, link('realizedBy', 'mower', 'mower-hw'), link('composes', 'mower-hw', 'drive-hw'), link('realizedBy', 'blade', 'blade-hw')] };
+        const hardware = structureTree(model, 'hardware');
+        // The drive's electronics are in the mower's hardware; the blade's are not, so they stand beside it.
+        expect(held('mower', hardware)).toEqual(['mower-hw', 'blade-hw']);
+        expect(held('mower-hw', hardware)).toEqual(['drive-hw']);
     });
 
     it('draws a definition with its ports, its parts and what runs between them', () => {
@@ -310,6 +334,9 @@ describe('ModelDrillDownCanvas', () => {
         expect(onPath).toHaveBeenCalledWith(['drive']);
         show(<ModelDrillDownCanvas rootId="gone" />);
         expect(page.text()).toBe('This element is not in the model.');
+        show(<ModelDrillDownCanvas rootId="mower" branch="hardware" />);
+        await page.until(() => page.text().includes('Motor board'));
+        expect(page.text()).not.toContain('Mower');
     });
 });
 

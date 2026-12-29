@@ -28,7 +28,7 @@ function integration(name: string, flags: string[]): void {
             };
             try {
                 cpSync(example, root, { recursive: true, filter: source => !source.includes(`${example}/.memo`) });
-                const file = 'model/catalog/temperature_alarm.sysml';
+                const file = 'model/systems/temperature_alarm/arch/logical/temperature_alarm.sysml';
                 const base = ['new', 'rule', '.', '--id', 'ORG-001', '--type', 'TwoControls', '--applies-to', 'Hazard',
                     '--predicate', 'mitigates->size() >= 2', '--rationale', 'Our SOP 4.1 wants two independent controls',
                     '--enforces', '14971 §7', '--file', file];

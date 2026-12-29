@@ -11,7 +11,8 @@ import { relationshipsOfType, type KindDefinitionDTO, type MemoElement, type Mem
 import type { DecompositionNode, TreeGrowth } from '../components/ui/DecompositionTree';
 import { declareInPart } from '../views/templates/declare-in-part';
 import { rootKinds, startTree, SYSTEM_TOP } from '../views/templates/start-tree';
-import { exploreNodeInfo, type ExploreCardItem } from './hierarchy-explore';
+import { exploreDirectChildren, exploreNodeInfo, type ExploreCardItem, type ExploreChildrenSection, type ExploreNodeInfo } from './hierarchy-explore';
+import { isGroup, namedByGroup } from './workspace-scope';
 import { addableKinds, layerMember, placementTarget } from './layer-read-view';
 import { typeLabel } from './ontology-labels';
 import { drillTarget } from './system-navigator';
@@ -41,13 +42,29 @@ export function readBreakdown(model: MemoModelDTO, id: string, branch: Breakdown
         const part = model.elements[targetId];
         if (part?.construct === 'part' && member(part)) (held.get(sourceId) ?? held.set(sourceId, []).get(sourceId)!).push(part);
     }
+    // A part can also name a part another one owns (`ref part board = unit.board;`): it is listed in both.
+    for (const { owner, attributes } of Object.values(model.elements)) {
+        const part = owner && attributes?.refersTo ? model.elements[String(attributes.refersTo)] : undefined;
+        if (part?.construct === 'part' && member(part)) (held.get(owner!) ?? held.set(owner!, []).get(owner!)!).push(part);
+    }
     const byName = (parts: MemoElement[]) => [...new Map(parts.map(part => [part.id, part])).values()].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
     const own = new Set(declarationsOf(model, id));
     const realizing = branch === 'logical' ? [] : relationshipsOfType(model, 'realizedBy').filter(link => own.has(link.sourceId))
         .flatMap(link => { const part = model.elements[link.targetId]; return part?.construct === 'part' && member(part) ? [part] : []; });
+    // A group owns nothing: it stands for the systems it names, which are listed in it and not beside it.
+    const refs = (at: string) => Object.values(model.elements).filter(part => part.owner === at && part.construct === 'part');
+    if (branch === 'logical' && isGroup(model, id)) {
+        const definition = drillTarget(model, id) ?? id;
+        return { parts: byName(refs(definition).map(part => model.elements[drillTarget(model, part.id) ?? part.id])), children: part => byName([part, drillTarget(model, part)].flatMap(at => (at && held.get(at)) || [])) };
+    }
+    const direct = [...[...own].flatMap(at => held.get(at) ?? []), ...realizing];
+    const inGroup = new Map((branch === 'logical' ? [...own].flatMap(refs).filter(part => isGroup(model, part.id)) : [])
+        .map(group => [group, namedByGroup(model, group.id, direct.map(part => part.id))] as const));
+    const grouped = new Set([...inGroup.values()].flat());
+    const namedIn = new Map([...inGroup].map(([group, named]) => [group.id, named.map(at => model.elements[at])]));
     return {
-        parts: byName([...[...own].flatMap(at => held.get(at) ?? []), ...realizing]),
-        children: part => { const definition = drillTarget(model, part); return byName([...held.get(part) ?? [], ...(definition && definition !== part ? held.get(definition) ?? [] : [])]); },
+        parts: byName([...direct.filter(part => !grouped.has(part.id)), ...inGroup.keys()]),
+        children: part => { if (namedIn.has(part)) return byName(namedIn.get(part)!); const definition = drillTarget(model, part); return byName([...held.get(part) ?? [], ...(definition && definition !== part ? held.get(definition) ?? [] : [])]); },
     };
 }
 
@@ -70,6 +87,47 @@ export function breakdownCards(model: MemoModelDTO, breakdown: Breakdown, known:
             tier: info.tier, bucket: info.bucket, doc: part.doc?.trim() ? info.summary : undefined, childCount, hasChildren: childCount > 0 }] : [];
     })];
 }
+
+/** The branch an element is itself part of; none for what is not built of parts of one family. */
+export function ownBranch(info: Pick<ExploreNodeInfo, 'bucket' | 'tier'>): BreakdownBranch | undefined {
+    if (info.bucket === 'hardware') return 'hardware';
+    if (info.bucket === 'software-module' || info.bucket === 'software-runtime') return 'software';
+    return info.bucket === 'logical' || info.tier === 'sos' || info.tier === 'system' || info.tier === 'subsystem' ? 'logical' : undefined;
+}
+
+/**
+ * The branches a page's Breakdown draws: the element's own, or, for a logical element with no parts of its own that
+ * hardware or software realizes, what realizes it.
+ */
+export function pageBranches(model: MemoModelDTO, info: Pick<ExploreNodeInfo, 'id' | 'bucket' | 'tier'>): BreakdownBranch[] {
+    const own = ownBranch(info);
+    const filled = (branches: readonly BreakdownBranch[]) => branches.filter(branch => readBreakdown(model, info.id, branch).parts.length > 0);
+    if (!own) return filled(['logical', 'hardware', 'software']);
+    if (own !== 'logical' || filled(['logical']).length > 0) return [own];
+    const realizing = filled(['hardware', 'software']);
+    return realizing.length > 0 ? realizing : [own];
+}
+
+const familyOf = (model: MemoModelDTO, item: ExploreCardItem, logical: boolean): string => {
+    if (item.bucket === 'sos' || item.bucket === 'system' || isGroup(model, item.id)) return 'Systems';
+    if (logical) return item.tier === 'subsystem' ? 'Subsystems' : 'Components';
+    if (item.bucket === 'hardware') return 'Hardware';
+    if (item.bucket === 'software-module' || item.bucket === 'software-runtime') return 'Software';
+    return item.tier === 'subsystem' ? 'Subsystems' : 'Components';
+};
+
+/** What a page lists as the direct children of its element, the same parts its Breakdown starts with, named by what they are. */
+export function pageChildren(model: MemoModelDTO, info: ExploreNodeInfo): ExploreChildrenSection {
+    if (info.bucket === 'functional') return exploreDirectChildren(model, info.id);
+    const known = info.level === 'sos' || isGroup(model, info.id) ? [] : exploreDirectChildren(model, info.id).items.filter(item => !model.elements[item.id]?.attributes?.refersTo);
+    const branches = pageBranches(model, info);
+    const items = branches.reduce((cards, branch) => breakdownCards(model, readBreakdown(model, info.id, branch), cards), known);
+    const families = [...new Set(items.map(item => familyOf(model, item, branches.includes('logical'))))].sort((a, b) => FAMILIES.indexOf(a) - FAMILIES.indexOf(b));
+    const none = info.level === 'sos' ? 'Systems' : info.level === 'system' ? 'Subsystems' : 'Components';
+    const heading = families.length === 0 ? none : families.length > 2 ? 'Parts' : families.map((name, index) => index === 0 ? name : name.toLowerCase()).join(' and ');
+    return { heading, items };
+}
+const FAMILIES = ['Systems', 'Subsystems', 'Components', 'Hardware', 'Software'];
 
 const writable = (model: MemoModelDTO, id: string) => !!model.elements[id] && model.elements[id].provenance?.declaration.writable !== false;
 

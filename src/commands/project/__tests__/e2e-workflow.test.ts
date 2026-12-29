@@ -466,6 +466,7 @@ describe('E2E: memo install', () => {
         rmSync(fakeOntologyDir, { recursive: true, force: true });
         mkdirSync(fakeOntologyDir, { recursive: true });
 
+        writeFileSync(join(fakeOntologyDir, 'package.json'), '{"name":"@test/fake-ontology","version":"1.0.0"}\n');
         writeFileSync(join(fakeOntologyDir, 'memo.package.yaml'), `
 name: "@test/fake-ontology"
 version: "1.0.0"
@@ -493,15 +494,15 @@ package FakeOntology {
         expect(output).toContain('@memoarchitect/ontology');
     });
 
-    it('memo install --mode local symlinks a local package into memo_packages/', () => {
+    it('memo install --mode local makes a local package an npm dependency, with no memo_packages folder', () => {
         const output = run(`install ${fakeOntologyDir} --mode local`, projectDir);
 
         expect(output).toContain('Installing package (local)');
         expect(output).toContain('Installed @test/fake-ontology');
 
-        // Check symlink was created
-        const linkPath = join(projectDir, 'memo_packages', 'fake-ontology');
-        expect(existsSync(linkPath)).toBe(true);
+        expect(existsSync(join(projectDir, 'node_modules', '@test', 'fake-ontology', 'memo.package.yaml'))).toBe(true);
+        expect(existsSync(join(projectDir, 'memo_packages'))).toBe(false);
+        expect(JSON.parse(readFileSync(join(projectDir, 'package.json'), 'utf-8')).dependencies).toHaveProperty('@test/fake-ontology');
 
         // Check memo.package.yaml has the dependency
         const config = readFileSync(join(projectDir, 'memo.package.yaml'), 'utf-8');
@@ -519,6 +520,7 @@ package FakeOntology {
         const anotherDir = join(WORKSPACE, '.test-another-ontology-' + process.pid);
         rmSync(anotherDir, { recursive: true, force: true });
         mkdirSync(anotherDir, { recursive: true });
+        writeFileSync(join(anotherDir, 'package.json'), '{"name":"@test/another-ontology","version":"2.0.0"}\n');
         writeFileSync(join(anotherDir, 'memo.package.yaml'), `
 name: "@test/another-ontology"
 version: "2.0.0"

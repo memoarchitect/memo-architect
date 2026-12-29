@@ -7,7 +7,7 @@ MEMO 1.0 organizes a project around **System of Systems (SoS)** and **per-system
 ```text
 my-device/
 ├── CODEOWNERS                      # Maps functional teams to SoS and system folders
-├── package.json                    # Pinned @memoarchitect/ontology dependency
+├── package.json                    # The MEMO packages it uses, at exact versions
 ├── memo.package.yaml               # Project manifest & enabled extensions
 ├── memo.lock.yaml                  # Locked ontology & extension versions
 ├── syside.toml                     # SysIDE workspace index

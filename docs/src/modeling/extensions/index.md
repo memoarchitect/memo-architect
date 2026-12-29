@@ -39,7 +39,18 @@ no new metaclass and no parallel relationship set:
 
 ## Use an extension in a project
 
-Add one public import of the facade to the package that declares your project's
+`clinical`, `anatomy` and `risk-analysis` are packages of their own. Install the
+one you need, from npm or, in a project that uses Sysand, from Sysand:
+
+```bash
+memo install @memoarchitect/extension-clinical
+```
+
+It becomes a dependency in `package.json` (or `.project.json`), and nothing is
+copied into the project. Messaging and ROS 2 are part of the ontology and need no
+installation.
+
+Then add one public import of the facade to the package that declares your project's
 method binding (by default `model/methodology/project.sysml`):
 
 ```sysml

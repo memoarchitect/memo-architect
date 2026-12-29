@@ -2,7 +2,7 @@
 //
 // Dedicated infinite-depth drill-down IBD explorer composed from Layer 2 widgets:
 //   - System selector via `useSystemScopedElements({ scope: 'sos-and-system' })`
-//   - Discipline filter (All, Logical, Hardware, Software) via `structureTree`
+//   - Discipline filter (Logical, Hardware, Software; one at a time) via `structureTree`
 //   - Left: nested hierarchy tree (`ExplorerTreeRow` + `ExplorerElementIdentity`)
 //   - Center: breadcrumbs + `ModelDrillDownCanvas`
 //   - Right: `TabbedInspector` backed by `ElementInspector`'s `describe`, `ElementAttributes`, and `ElementRelationships`
@@ -10,7 +10,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { kindAttributes, type MemoElement, type MemoModelDTO } from '@engine/browser';
+import { kindAttributes, relationshipsOfType, type MemoElement, type MemoModelDTO } from '@engine/browser';
 import { isStaticViewer } from '../config/feature-flags';
 import { useSystemScopedElements } from '../hooks/useSystemScopedElements';
 import { getRelationshipsForElement, useModelStore } from '../store/model-store';
@@ -31,8 +31,6 @@ import { ontologyLabel } from '../lib/ontology-labels';
 import { structureTree } from '../lib/structure-tree';
 import { elementUrl } from '../router';
 import { COLOR, FONT } from '../styles/tokens';
-
-type DisciplineFilter = 'all' | BreakdownBranch;
 
 /** Ensures minimal registries without abstract supertypes still classify HW/SW kinds in `structureTree`. */
 function withStructuralSupertypes(model: MemoModelDTO): MemoModelDTO {
@@ -57,7 +55,7 @@ export function NestedSystemExplorerPage() {
     const navigate = useNavigate();
 
     const systemScope = useSystemScopedElements({ scope: 'sos-and-system', defaultToMostPopulated: false });
-    const [discipline, setDiscipline] = useState<DisciplineFilter>('all');
+    const [discipline, setDiscipline] = useState<BreakdownBranch>('logical');
     const [drillPath, setDrillPath] = useState<string[]>([]);
     const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
     const [treeSearch, setTreeSearch] = useState('');
@@ -71,13 +69,16 @@ export function NestedSystemExplorerPage() {
         return () => window.removeEventListener('keydown', onKey);
     }, [focusMode]);
 
-    const activeRootId = systemScope.systemId ?? '';
-    const branch: BreakdownBranch | undefined = discipline === 'all' ? undefined : discipline;
+    const systemId = systemScope.systemId ?? '';
 
     const tree = useMemo(
-        () => (model ? structureTree(withStructuralSupertypes(model), branch) : null),
-        [model, branch],
+        () => (model ? structureTree(withStructuralSupertypes(model), discipline) : null),
+        [model, discipline],
     );
+
+    /** The tops of the layer: the system in Logical, and what realizes it in Hardware and Software. */
+    const tops = useMemo(() => (tree && systemId ? tree.topsOf(systemId) : []), [tree, systemId]);
+    const activeRootId = tops.find(id => id === drillPath[0]) ?? tops[0] ?? '';
 
     const validDrillPath = useMemo(() => {
         if (!activeRootId || !model) return [];
@@ -92,6 +93,11 @@ export function NestedSystemExplorerPage() {
         [tree, focusId],
     );
 
+    const realized = useMemo(
+        () => (model ? relationshipsOfType(model, 'realizedBy').filter(link => link.targetId === focusId).flatMap(link => model.elements[link.sourceId]?.name ?? []) : []),
+        [model, focusId],
+    );
+
     const viewsByElement = useMemo(() => {
         const map = new Map<string, { id: string; name: string }[]>();
         for (const d of model?.diagrams ?? []) {
@@ -103,16 +109,6 @@ export function NestedSystemExplorerPage() {
         }
         return map;
     }, [model]);
-
-    const drillInto = useCallback((targetId: string) => {
-        setDrillPath(prev => {
-            const base = prev.length > 0 && prev[0] === activeRootId ? prev : [activeRootId];
-            const existingIdx = base.indexOf(targetId);
-            if (existingIdx >= 0) return base.slice(0, existingIdx + 1);
-            return [...base, targetId];
-        });
-        setSelectedElementId(targetId);
-    }, [activeRootId]);
 
     const openFullProfile = useCallback((el: MemoElement) => {
         const store = useModelStore.getState();
@@ -159,12 +155,12 @@ export function NestedSystemExplorerPage() {
         return tree.childrenOf(id).some(kid => matchesSubtree(kid.id, seen));
     };
 
-    const renderTreeBranch = (elId: string, depth: number, visited = new Set<string>()): React.ReactNode => {
-        if (visited.has(elId) || !tree) return null;
+    /** `above` leads from the root to this row, so a click goes to the row's own place whatever was open before. */
+    const renderTreeBranch = (elId: string, above: string[] = []): React.ReactNode => {
+        if (above.includes(elId) || !tree) return null;
         const el = model.elements[elId];
         if (!el) return null;
-        const nextVisited = new Set(visited);
-        nextVisited.add(elId);
+        const trail = [...above, elId], depth = above.length;
         const kids = tree.childrenOf(elId);
         const matchesSelf = !searchTerm || `${el.shortId ?? ''} ${el.name} ${el.kind}`.toLowerCase().includes(searchTerm);
         const matchingKids = searchTerm ? kids.filter(k => matchesSubtree(k.id)) : kids;
@@ -185,11 +181,11 @@ export function NestedSystemExplorerPage() {
                     label={<ExplorerElementIdentity element={el} selected={isFocused} />}
                     onToggle={kids.length > 0 ? () => toggleTreeExpand(elId) : undefined}
                     onClick={() => {
-                        if (kids.length > 0) drillInto(elId);
-                        else setSelectedElementId(elId);
+                        if (kids.length > 0) setDrillPath(trail);
+                        setSelectedElementId(elId);
                     }}
                 />
-                {isExpanded && matchingKids.map(kid => renderTreeBranch(kid.id, depth + 1, nextVisited))}
+                {isExpanded && matchingKids.map(kid => renderTreeBranch(kid.id, trail))}
             </div>
         );
     };
@@ -245,7 +241,7 @@ export function NestedSystemExplorerPage() {
                 wide
                 title="Nested System Explorer"
                 tone={2}
-                about="Infinitely drill down from top-level systems into logical, hardware, and software subsystems, boards, and modules with live internal connections and inline properties."
+                about="Infinitely drill down from top-level systems through their logical parts, or through the hardware or software that realizes them, with live internal connections and inline properties."
                 tools={
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', width: '100%' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
@@ -253,7 +249,7 @@ export function NestedSystemExplorerPage() {
                                 <SystemSelect
                                     label="System"
                                     choices={systemScope.choices}
-                                    value={activeRootId}
+                                    value={systemId}
                                     onChange={next => {
                                         systemScope.setSystem(next);
                                         setDrillPath([next]);
@@ -264,15 +260,15 @@ export function NestedSystemExplorerPage() {
                             <Segmented
                                 label="Discipline"
                                 options={[
-                                    { value: 'all' as DisciplineFilter, label: 'All layers' },
-                                    { value: 'logical' as DisciplineFilter, label: 'Logical' },
-                                    { value: 'hardware' as DisciplineFilter, label: 'Hardware' },
-                                    { value: 'software' as DisciplineFilter, label: 'Software' },
+                                    { value: 'logical' as BreakdownBranch, label: 'Logical' },
+                                    { value: 'hardware' as BreakdownBranch, label: 'Hardware' },
+                                    { value: 'software' as BreakdownBranch, label: 'Software' },
                                 ]}
                                 value={discipline}
                                 onChange={next => {
                                     setDiscipline(next);
-                                    setDrillPath(activeRootId ? [activeRootId] : []);
+                                    setDrillPath([]);
+                                    setSelectedElementId(null);
                                 }}
                             />
                         </div>
@@ -303,7 +299,7 @@ export function NestedSystemExplorerPage() {
                     </div>
                 }
             >
-                {!activeRootId ? (
+                {!systemId ? (
                     <PageEmpty title="No systems found in this model yet." text="Add a System or SystemOfSystems definition to explore nested architecture." />
                 ) : (
                     <div style={focusMode
@@ -327,7 +323,7 @@ export function NestedSystemExplorerPage() {
                                 <SearchField value={treeSearch} onChange={setTreeSearch} placeholder="Filter nested parts…" />
                             </div>
                             <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: '6px 6px' }}>
-                                {renderTreeBranch(activeRootId, 0)}
+                                {tops.map(id => renderTreeBranch(id))}
                             </div>
                         </aside>}
 
@@ -397,6 +393,7 @@ export function NestedSystemExplorerPage() {
                                 <span style={{ marginLeft: 'auto', fontSize: 11.5, color: COLOR.muted }}>
                                     {directChildren.length} part{directChildren.length === 1 ? '' : 's'}
                                 </span>
+                                {discipline !== 'logical' && realized.length > 0 && <span style={{ fontSize: 11.5, color: COLOR.muted }}>Realizes {realized.join(', ')}</span>}
                             </nav>
                             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 11.5, color: COLOR.muted }}>
                                 {focusMode && validDrillPath.length > 1 && (
@@ -423,7 +420,7 @@ export function NestedSystemExplorerPage() {
                                 {directChildren.length === 0 ? (
                                     <div style={{ padding: 32, textAlign: 'center', color: COLOR.muted }}>
                                         <p style={{ margin: '0 0 8px', fontSize: FONT.md, fontWeight: 600, color: COLOR.primary }}>
-                                            {focusElement?.name ?? 'This element'} has no nested {discipline === 'all' ? '' : `${discipline} `}sub-parts.
+                                            {focusElement ? `${focusElement.name} has no nested ${discipline} parts.` : `The model has no ${discipline} that realizes ${model.elements[systemId]?.name ?? 'this system'}.`}
                                         </p>
                                         <p style={{ margin: 0, fontSize: FONT.sm }}>
                                             {focusMode
@@ -435,7 +432,7 @@ export function NestedSystemExplorerPage() {
                                     <ModelDrillDownCanvas
                                         label="Nested IBD"
                                         rootId={activeRootId}
-                                        branch={branch}
+                                        branch={discipline}
                                         path={validDrillPath.slice(1)}
                                         onPath={next => {
                                             const updated = [activeRootId, ...next];

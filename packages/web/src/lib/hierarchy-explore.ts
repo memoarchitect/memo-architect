@@ -542,11 +542,20 @@ export function exploreGroupedSystems(model: MemoModelDTO, sosId: string): {
         return result;
     };
 
+    // A system of systems inside another shows what it holds; the outermost one shows every system, the boundary's too.
+    const parentsOf = new Map(workspaces.map(ws => [ws.root, ws.parents ?? []]));
+    const nested = (parentsOf.get(defId) ?? []).some(parent => parentsOf.has(parent));
+    const under = (id: string, seen = new Set<string>()): boolean => {
+        if (seen.has(id)) return false;
+        seen.add(id);
+        return (parentsOf.get(id) ?? []).some(parent => parent === defId || under(parent, seen));
+    };
+
     // Collect all constituent system workspaces (both internal & external)
     const rawEntries: { element: MemoElement; ws: (typeof workspaces)[number] }[] = [];
     const seen = new Set<string>();
     for (const ws of workspaces) {
-        if (ws.scope !== 'system') continue;
+        if (ws.scope !== 'system' || (nested && !under(ws.root))) continue;
         const el = model.elements[ws.root];
         if (!el || seen.has(el.id) || isSelfOrSelfUsage(model, el.id, sosId, defId)) continue;
         seen.add(el.id);
@@ -719,8 +728,10 @@ export function exploreSoSSystems(model: MemoModelDTO, sosId: string): ExploreCa
     const seen = new Set<string>();
 
     if (match) {
-        for (const child of match.children) {
-            if (child.scope === 'virtual') continue;
+        // A group is no system: what it names is listed in its place.
+        const constituents = (nodes: readonly WorkspaceNode[]): WorkspaceNode[] =>
+            nodes.flatMap(child => (child.scope === 'virtual' ? constituents(child.children) : [child]));
+        for (const child of constituents(match.children)) {
             const el = model.elements[child.root];
             if (el && !seen.has(el.id) && !isSelfOrSelfUsage(model, el.id, sosId, defId)) {
                 seen.add(el.id);
@@ -892,7 +903,7 @@ function toCardItem(model: MemoModelDTO, element: MemoElement, extra?: Partial<E
         const src = actionDrillSource(model, element.id);
         childCount = src ? operationalChildren(model, src).length : 0;
     } else {
-        childCount = childrenOf(model, defId).filter(kid => {
+        childCount = childrenOf(model, element.id).filter(kid => {
             const kEl = model.elements[kid.id];
             return kEl && !isSelfOrSelfUsage(model, kEl.id, element.id, defId) && sameLayerFamily(bucket, classifyBucket(model, kEl));
         }).length;
@@ -1065,7 +1076,8 @@ export function exploreDirectChildren(model: MemoModelDTO, nodeId: string): Expl
 
     const hasSubsystemKid = rawKids.some(k => classifyTier(model, k) === 'subsystem');
     const hasComponentKid = rawKids.some(k => classifyTier(model, k) !== 'subsystem');
-    const systemHeading = hasSubsystemKid
+    const onlySystems = rawKids.length > 0 && rawKids.every(k => classifyBucket(model, k) === 'system');
+    const systemHeading = onlySystems ? 'Systems' : hasSubsystemKid
         ? (hasComponentKid ? 'Subsystems & components' : 'Subsystems')
         : 'Components';
 

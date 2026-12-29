@@ -44,7 +44,7 @@ const source = (over: { serial?: string; forward?: string; extra?: string } = {}
 async function compiled(over?: Parameters<typeof source>[0]): Promise<MemoModelDTO> {
     const root = copyExample('temperature-alarm');
     try {
-        writeFileSync(join(root, 'model', 'catalog', 'plant.sysml'), source(over), 'utf8');
+        writeFileSync(join(root, 'model', 'plant.sysml'), source(over), 'utf8');
         const { model } = await buildProjectSnapshot(root);
         return { ...model, registries: { ...model.registries!, unitTable: libraryUnitTable() } };
     } finally {

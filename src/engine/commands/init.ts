@@ -1,4 +1,5 @@
-import { basename, join, resolve } from 'node:path';
+import { createRequire } from 'node:module';
+import { basename, dirname, join, resolve } from 'node:path';
 import { cpSync, existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { parse as parseYaml, parseDocument, stringify as stringifyYaml } from 'yaml';
@@ -29,12 +30,21 @@ function manifests(fromDir: string): LoadedMemoManifest[] {
     return findMemoManifests(fromDir);
 }
 
+/** A package the manifest names that is installed beside the content package, not inside it (the methodology). */
+function installedPackageDir(name: string, rootDir: string): string | undefined {
+    for (const from of [join(rootDir, 'package.json'), createRequire(import.meta.url).resolve('@memoarchitect/tools/package.json')]) {
+        try { return dirname(createRequire(from).resolve(`${name}/package.json`)); } catch { /* not installed there */ }
+    }
+    return undefined;
+}
+
 export function discoverOntologies(fromDir: string): AvailableOntology[] {
     const results: AvailableOntology[] = [];
     for (const loaded of manifests(fromDir)) {
         for (const [name, subpath] of Object.entries(loaded.manifest.packages)) {
-            const path = resolve(resolveManifestPath(loaded, subpath), 'memo.package.yaml');
-            if (!existsSync(path) || results.some(result => result.name === name)) continue;
+            const path = [resolveManifestPath(loaded, subpath), installedPackageDir(name, loaded.rootDir)]
+                .flatMap(dir => dir ? [resolve(dir, 'memo.package.yaml')] : []).find(file => existsSync(file));
+            if (!path || results.some(result => result.name === name)) continue;
             try {
                 const parsed = parseYaml(readFileSync(path, 'utf-8'));
                 // Every manifest-listed package is offered. The `type:` field
@@ -230,9 +240,9 @@ export async function initCommand(name: string | undefined, options: InitOptions
 
     if (options.install !== false) {
         try {
-            console.log(chalk.gray('  Installing the project-local MEMO ontology...'));
+            console.log(chalk.gray('  Installing the MEMO packages...'));
             installProjectDependencies(target.projectDir);
-            console.log(chalk.gray('  Installed @memoarchitect/ontology in node_modules'));
+            console.log(chalk.gray('  Installed the packages package.json lists: the ontology and the methodology'));
         } catch (error) {
             console.error(chalk.red(`❌ npm install failed: ${error instanceof Error ? error.message : error}`));
             console.error(chalk.gray(`  The project was created at ${target.projectDir}. Run npm install there to finish setup.`));

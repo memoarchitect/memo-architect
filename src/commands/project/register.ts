@@ -128,16 +128,13 @@ export function registerProjectCommands(program: Command, hooks: ProjectCommandH
 
     // ─── memo anatomy ──────────────────────────────────────────────────────────
 
-    const anatomyCmd = program.command('anatomy').description('Generate the human anatomy a project selects');
-    withToolchainOptions(
-        anatomyCmd
-            .command('generate')
-            .description('Write the project\'s anatomy package from the union of its AnatomySelectors')
-            .argument('[dir]', 'Model directory', '.')
-            .option('--force', 'Write it even when the model names anatomy the selectors no longer select'),
-    ).action(async (dir: string, opts: Record<string, unknown>) => {
-        await anatomyGenerateCommand(dir, opts);
-    });
+    const anatomyCmd = program.command('anatomy', { hidden: true }).description('Replaced by the anatomy package');
+    anatomyCmd
+        .command('generate')
+        .description('Replaced by the anatomy package: says how to move to it')
+        .argument('[dir]', 'Model directory', '.')
+        .allowUnknownOption()
+        .action(() => anatomyGenerateCommand());
 
     // ─── memo migrate-layout ───────────────────────────────────────────────────
 

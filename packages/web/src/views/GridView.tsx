@@ -243,9 +243,19 @@ export function GridView({ diagram, model, viewpointFilter }: GridViewProps) {
         [selected, system, wholeModel],
     );
 
-    const sections = useMemo(() => buildGridTable(elements, {
-        relationships: model.relationships, element: id => model.elements[id], declared: diagram.relationshipTypes,
-    }), [elements, model, diagram.relationshipTypes]);
+    const sections = useMemo(() => {
+        const all = wholeModel ?? model;
+        const byName = new Map<string, MemoElement | undefined>();
+        for (const el of Object.values(all.elements)) {
+            const name = el.shortName ?? el.name;
+            // Two elements with one name: which of them a value is taken from is not known here.
+            byName.set(name, byName.has(name) ? undefined : el);
+        }
+        return buildGridTable(elements, {
+            relationships: model.relationships, element: id => model.elements[id], declared: diagram.relationshipTypes,
+            named: name => byName.get(name),
+        });
+    }, [elements, model, wholeModel, diagram.relationshipTypes]);
     const kindMeta = VIEW_KIND_META.grid;
 
     return (

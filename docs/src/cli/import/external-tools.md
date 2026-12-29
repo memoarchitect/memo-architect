@@ -18,7 +18,7 @@ Use these CLI importers to bring structured cybersecurity tables, behavior trees
 ## BehaviorTree.CPP
 
 ```bash
-memo import behavior-tree tree.xml --output model/catalog/tree.sysml
+memo import behavior-tree tree.xml --output model/systems/product/arch/logical/tree.sysml
 ```
 
 The import reads BehaviorTree.CPP format 4 and writes a new SysML file. It compiles the file with
