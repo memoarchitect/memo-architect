@@ -646,3 +646,26 @@
   vertical-align: middle;
   margin-left: 8px;
 }
+
+/* ── Header: the logo and the height of memoarchitect.com ─────────────────
+   Keep this block the same in the memo and memo-architect documentation. */
+
+/* The theme moves a linked heading below its own, lower header. */
+html { scroll-padding-top: 28px; }
+.md-header__inner { min-height: 84px; padding-block: 0; }
+.md-header__button.md-logo { display: block; margin: 0 12px 0 0; padding: 0; }
+.md-header__button.md-logo img { display: block; width: auto; height: 64px; filter: brightness(1.35); }
+.md-header__title { margin-left: 0; color: #fff; font-size: 20px; }
+.md-header__topic:first-child .md-ellipsis { color: #fff; font-weight: 800; letter-spacing: -0.01em; }
+.md-header .md-tabs { background: #0b1e2d !important; border-top: 1px solid rgba(45, 212, 168, 0.24); border-bottom: 0; }
+
+@media screen and (max-width: 720px) {
+  .md-header__inner { min-height: 68px; }
+  .md-header__button.md-logo { order: -1; margin: 0 4px 0 8px; }
+  .md-header__button.md-logo img { height: 48px; }
+  .md-header__title { font-size: 17px; }
+}
+
+/* The menu on a phone is light in the light colour scheme: a dark logo and dark repository name. */
+[data-md-color-scheme="default"] .md-nav__title .md-logo img { filter: brightness(0) opacity(0.75); }
+.md-nav__source .md-source { color: var(--md-default-fg-color); }
