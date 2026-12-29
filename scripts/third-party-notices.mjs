@@ -10,8 +10,8 @@ import { dirname, join } from 'node:path';
 const FILE = 'THIRD-PARTY-NOTICES.md';
 /** The libraries that the browser app and the viewer import. */
 const BUNDLED = [
-    '@dagrejs/dagre', '@maxgraph/core', '@monaco-editor/react', '@xyflow/react', 'class-variance-authority', 'clsx', 'docx', 'elkjs',
-    'fflate', 'html-to-image', 'jspdf', 'libavoid-js', 'monaco-editor', 'react', 'react-dom', 'react-router-dom', 'tailwind-merge', 'zustand',
+    '@dagrejs/dagre', '@maxgraph/core', '@monaco-editor/react', '@xyflow/react', 'clsx', 'docx', 'elkjs',
+    'fflate', 'html-to-image', 'jspdf', 'monaco-editor', 'react', 'react-dom', 'react-router-dom', 'tailwind-merge', 'yaml', 'zustand',
 ];
 
 const readJson = file => JSON.parse(readFileSync(file, 'utf8'));
@@ -69,7 +69,7 @@ The full notice is at the top of each adapted source file, and the license text 
 ## Libraries in the browser app and the viewer
 
 They are included unmodified, apart from bundling. The source code of each version is at the link, and in the npm package of that
-name and version. That is also where to get the source code of elkjs (EPL 2.0) and libavoid-js (LGPL 2.1 or later).
+name and version. That is also where to get the source code of elkjs (EPL 2.0).
 
 | Library | License | Source |
 |---|---|---|
