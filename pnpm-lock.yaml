@@ -17,11 +17,11 @@ importers:
   .:
     dependencies:
       '@memoarchitect/ontology':
-        specifier: 1.2.0
-        version: 1.2.0
+        specifier: 1.2.1
+        version: 1.2.1
       '@memoarchitect/tools':
-        specifier: 1.2.0
-        version: 1.2.0
+        specifier: 1.2.1
+        version: 1.2.1
       chalk:
         specifier: ^5.3.0
         version: 5.6.2
@@ -72,8 +72,8 @@ importers:
         specifier: ^0.24.0
         version: 0.24.0
       '@memoarchitect/extension-risk-analysis':
-        specifier: 1.2.0
-        version: 1.2.0
+        specifier: 1.2.1
+        version: 1.2.1
       '@monaco-editor/react':
         specifier: ^4.7.0
         version: 4.7.0(monaco-editor@0.55.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
@@ -492,24 +492,57 @@ packages:
   '@maxgraph/core@0.24.0':
     resolution: {integrity: sha512-OgzCL86pTEa/8MpxbIX44S+xk0qAfmlAu0yZhQ9RFaEB8E5M2rJlPHNWeFpsD/ybWb5J5oPmZYszIcvzG/Kg4g==}
 
-  '@memoarchitect/extension-anatomy@1.2.0':
-    resolution: {integrity: sha512-gmE6iYqj4vJk14nm0F7uKnGnlsuOatZOK5oJeR3Q+vlWp0iq5W5SRiHE4gECwJo5eS5L5VgWdMKubYmrtfFH/A==}
+  '@memoarchitect/extension-anatomy-body-regions@1.2.1':
+    resolution: {integrity: sha512-SLxXSs06sVNUAepK3nXOZIBF8PBMWi2RcMLgzAsql9yDSqs6018GEqGBS+XsabRd/LER+LVw1bU2/lKVUwzv8A==}
 
-  '@memoarchitect/extension-clinical@1.2.0':
-    resolution: {integrity: sha512-P1X/nPqAU08WhHb6bOobgxxVMRrcbsByyjfEGABmdyrXUkPNY/Ii2aSZN/7FJpTo94wyT2+zwxr88DpjvBguVg==}
+  '@memoarchitect/extension-anatomy-cardiovascular@1.2.1':
+    resolution: {integrity: sha512-p0FPwEl2aZ58rc5RiwPDC3noXz09Qm1QPZGB3jUTjAOU2t+ur+i5enSEzElGQ4BvsQ/3ByrgEjiavvKp2LUwZg==}
 
-  '@memoarchitect/extension-risk-analysis@1.2.0':
-    resolution: {integrity: sha512-8gQUJy2t7L1i0XOYN1d8IVpCQ9bz6iY3rClzmiNgWs9khviCJDx/2+C92tlwieW12PXA74CXxYHFyXHb44ppSQ==}
+  '@memoarchitect/extension-anatomy-digestive@1.2.1':
+    resolution: {integrity: sha512-0H+O47lviy/faTiR2TyPysB92qUiK09y4nLTt/CkGWKkkZlcdAjFK4PycAR2B8of1PwclMDcaXoPq3VHVh5PYg==}
 
-  '@memoarchitect/methodology-default@1.2.0':
-    resolution: {integrity: sha512-Zvlc9B52MuUkSfa6XP+2iBxq8gj+R022evuhaZC5DA9eSyiJeRfjhNfSM9AdCVTtSE5NoRi6FfyCGHe3GabmKQ==}
+  '@memoarchitect/extension-anatomy-endocrine@1.2.1':
+    resolution: {integrity: sha512-kqRmkP9eqjBaUS5Vq6S5gKd/3iAhu337sJ8GyS1WYdI9JvsX+izRXUDyVPhzTbAdNvfqNUYavji84g6AX0ALvA==}
 
-  '@memoarchitect/ontology@1.2.0':
-    resolution: {integrity: sha512-e4It6XsdrY4jhJ7Jd1PFNVMmApfUN4u4nnkEcTzojFHYTHcYLmp9hY8SUl7F2qi2x59EtUjftCnY99oEzyNJtg==}
+  '@memoarchitect/extension-anatomy-general@1.2.1':
+    resolution: {integrity: sha512-EkL5In44MLTu6LrTUxD/9T7QgI5pZ4P/mR1sSgTlxk6rIdOE8HrjxR1N8ak7flPN8tH4vbgFVNWnXG7NSxWzTA==}
+
+  '@memoarchitect/extension-anatomy-integumentary@1.2.1':
+    resolution: {integrity: sha512-4xLfOGk95HFWBAbK1h7lvj8EY0XIvdKPPmw4MRwOamSiYe8eOcOGsUKZVB+4Boqs9wp5dW7Yai2WPViiILYbsg==}
+
+  '@memoarchitect/extension-anatomy-musculoskeletal@1.2.1':
+    resolution: {integrity: sha512-Vu8wcdfJxb9j03SSk8jZPVKsMtye03D1o/mWLDKa3xroYgM5JnZ1kkzma9v7QaWJ3294yipIBhas4caQJiKS3w==}
+
+  '@memoarchitect/extension-anatomy-nervous@1.2.1':
+    resolution: {integrity: sha512-MvJ1+lieFI1KsQ9+zvMPsJb59AWh/aB/jRYQGGGQ1+V5KxTDN5nBB+e/lqFq9dG0KJ7pddEEuclrOMhOBjtn5g==}
+
+  '@memoarchitect/extension-anatomy-reproductive@1.2.1':
+    resolution: {integrity: sha512-NtJYwjhgJiMN3+1sK6VpGEufRNric/rvaQjXDUff8qpf5vPsgn3WyEXYOlvayL2HpIPq3Q+vIr5lZIBOVOBC8g==}
+
+  '@memoarchitect/extension-anatomy-respiratory@1.2.1':
+    resolution: {integrity: sha512-bNzwowAhA6ufvyJ3w49x6NZuyXXSysvzar3qt6p484q03yVxGPnLMdNavyUrVvyxMHFDlfzKoxuMFlgxPN1+3g==}
+
+  '@memoarchitect/extension-anatomy-urinary@1.2.1':
+    resolution: {integrity: sha512-/EhadaMyRC7sYapAwIwSDwL5kGKY0GfnYYO7KP09p1P93vBeYC3jq0lS5aZ7vUcvsaCBxY6lobNodIznnvTYsA==}
+
+  '@memoarchitect/extension-anatomy@1.2.1':
+    resolution: {integrity: sha512-DIh/X4gat91iD0nBW/l15DX14FhT/3WosJF+6Yv/x2Iq+NJ08AGgfJjpreaNKdOhJaWD/WIUAOct8afWWSx5uA==}
+
+  '@memoarchitect/extension-clinical@1.2.1':
+    resolution: {integrity: sha512-9jYanV6op0CQ7BTV10dNdbFriW7QcIFTbUqdB2XGZHrAcmSUZVi8R3x6Fb2L4LVgpL5pQcy/OUQtPNSBF4cMvA==}
+
+  '@memoarchitect/extension-risk-analysis@1.2.1':
+    resolution: {integrity: sha512-hlo5k9bX67cxCQmv08JzmyCKujqTzoCGr9PT/It0MTJQLdGlx/CRpIYVH4XuzUai20GE2Y91Lc8nlBDe64MEzg==}
+
+  '@memoarchitect/methodology-default@1.2.1':
+    resolution: {integrity: sha512-ayTxvbjNRO2DMKUq14LBlbIQO8x6c1w7l5butDTTYvKzekvXQXxrTMuuihN2TQwSroSh050CfOHzBoE8X7Y+2Q==}
+
+  '@memoarchitect/ontology@1.2.1':
+    resolution: {integrity: sha512-ywd9hh9q5kIhu1lik6DhJL6yeqx0f+NGh7TnqxlDk1irJV1b+I5fVJyQ4fz6GVMqDiGW47YcjwVou9FwJvVfDg==}
     engines: {node: '>=26.0.0'}
 
-  '@memoarchitect/tools@1.2.0':
-    resolution: {integrity: sha512-0XKbgfrInVIHappBtB89YII41/WFR73YN1T0f86yWMaU86SBf4IJh0rmB22lSYY2sbskRZqiv/JzMcCtXZuASw==}
+  '@memoarchitect/tools@1.2.1':
+    resolution: {integrity: sha512-IYTfXjlHdCAwx9/Uvq6dX7cb806urcDdX0jGKBK51/r6/yN88NbUyeUP71qN5BVe6PfyYnxozZ0N9fFJOghW4w==}
     engines: {node: '>=26.0.0'}
     hasBin: true
 
@@ -2016,32 +2049,146 @@ snapshots:
 
   '@maxgraph/core@0.24.0': {}
 
-  '@memoarchitect/extension-anatomy@1.2.0':
+  '@memoarchitect/extension-anatomy-body-regions@1.2.1':
     dependencies:
-      '@memoarchitect/ontology': 1.2.0
+      '@memoarchitect/extension-anatomy-cardiovascular': 1.2.1
+      '@memoarchitect/extension-anatomy-digestive': 1.2.1
+      '@memoarchitect/extension-anatomy-endocrine': 1.2.1
+      '@memoarchitect/extension-anatomy-general': 1.2.1
+      '@memoarchitect/extension-anatomy-integumentary': 1.2.1
+      '@memoarchitect/extension-anatomy-musculoskeletal': 1.2.1
+      '@memoarchitect/extension-anatomy-nervous': 1.2.1
+      '@memoarchitect/extension-anatomy-reproductive': 1.2.1
+      '@memoarchitect/extension-anatomy-respiratory': 1.2.1
+      '@memoarchitect/extension-anatomy-urinary': 1.2.1
+      '@memoarchitect/ontology': 1.2.1
 
-  '@memoarchitect/extension-clinical@1.2.0':
+  '@memoarchitect/extension-anatomy-cardiovascular@1.2.1':
     dependencies:
-      '@memoarchitect/extension-anatomy': 1.2.0
-      '@memoarchitect/ontology': 1.2.0
+      '@memoarchitect/extension-anatomy-general': 1.2.1
+      '@memoarchitect/ontology': 1.2.1
 
-  '@memoarchitect/extension-risk-analysis@1.2.0':
+  '@memoarchitect/extension-anatomy-digestive@1.2.1':
     dependencies:
-      '@memoarchitect/ontology': 1.2.0
+      '@memoarchitect/extension-anatomy-cardiovascular': 1.2.1
+      '@memoarchitect/extension-anatomy-endocrine': 1.2.1
+      '@memoarchitect/extension-anatomy-general': 1.2.1
+      '@memoarchitect/extension-anatomy-integumentary': 1.2.1
+      '@memoarchitect/extension-anatomy-musculoskeletal': 1.2.1
+      '@memoarchitect/extension-anatomy-nervous': 1.2.1
+      '@memoarchitect/ontology': 1.2.1
 
-  '@memoarchitect/methodology-default@1.2.0':
+  '@memoarchitect/extension-anatomy-endocrine@1.2.1':
     dependencies:
-      '@memoarchitect/ontology': 1.2.0
+      '@memoarchitect/extension-anatomy-cardiovascular': 1.2.1
+      '@memoarchitect/extension-anatomy-general': 1.2.1
+      '@memoarchitect/extension-anatomy-musculoskeletal': 1.2.1
+      '@memoarchitect/extension-anatomy-nervous': 1.2.1
+      '@memoarchitect/ontology': 1.2.1
 
-  '@memoarchitect/ontology@1.2.0': {}
-
-  '@memoarchitect/tools@1.2.0':
+  '@memoarchitect/extension-anatomy-general@1.2.1':
     dependencies:
-      '@memoarchitect/extension-anatomy': 1.2.0
-      '@memoarchitect/extension-clinical': 1.2.0
-      '@memoarchitect/extension-risk-analysis': 1.2.0
-      '@memoarchitect/methodology-default': 1.2.0
-      '@memoarchitect/ontology': 1.2.0
+      '@memoarchitect/ontology': 1.2.1
+
+  '@memoarchitect/extension-anatomy-integumentary@1.2.1':
+    dependencies:
+      '@memoarchitect/extension-anatomy-cardiovascular': 1.2.1
+      '@memoarchitect/extension-anatomy-general': 1.2.1
+      '@memoarchitect/extension-anatomy-musculoskeletal': 1.2.1
+      '@memoarchitect/extension-anatomy-nervous': 1.2.1
+      '@memoarchitect/ontology': 1.2.1
+
+  '@memoarchitect/extension-anatomy-musculoskeletal@1.2.1':
+    dependencies:
+      '@memoarchitect/extension-anatomy-cardiovascular': 1.2.1
+      '@memoarchitect/extension-anatomy-general': 1.2.1
+      '@memoarchitect/extension-anatomy-nervous': 1.2.1
+      '@memoarchitect/ontology': 1.2.1
+
+  '@memoarchitect/extension-anatomy-nervous@1.2.1':
+    dependencies:
+      '@memoarchitect/extension-anatomy-cardiovascular': 1.2.1
+      '@memoarchitect/extension-anatomy-general': 1.2.1
+      '@memoarchitect/ontology': 1.2.1
+
+  '@memoarchitect/extension-anatomy-reproductive@1.2.1':
+    dependencies:
+      '@memoarchitect/extension-anatomy-cardiovascular': 1.2.1
+      '@memoarchitect/extension-anatomy-digestive': 1.2.1
+      '@memoarchitect/extension-anatomy-general': 1.2.1
+      '@memoarchitect/extension-anatomy-integumentary': 1.2.1
+      '@memoarchitect/extension-anatomy-musculoskeletal': 1.2.1
+      '@memoarchitect/extension-anatomy-nervous': 1.2.1
+      '@memoarchitect/extension-anatomy-urinary': 1.2.1
+      '@memoarchitect/ontology': 1.2.1
+
+  '@memoarchitect/extension-anatomy-respiratory@1.2.1':
+    dependencies:
+      '@memoarchitect/extension-anatomy-cardiovascular': 1.2.1
+      '@memoarchitect/extension-anatomy-digestive': 1.2.1
+      '@memoarchitect/extension-anatomy-general': 1.2.1
+      '@memoarchitect/extension-anatomy-musculoskeletal': 1.2.1
+      '@memoarchitect/extension-anatomy-nervous': 1.2.1
+      '@memoarchitect/ontology': 1.2.1
+
+  '@memoarchitect/extension-anatomy-urinary@1.2.1':
+    dependencies:
+      '@memoarchitect/extension-anatomy-cardiovascular': 1.2.1
+      '@memoarchitect/extension-anatomy-digestive': 1.2.1
+      '@memoarchitect/extension-anatomy-endocrine': 1.2.1
+      '@memoarchitect/extension-anatomy-general': 1.2.1
+      '@memoarchitect/extension-anatomy-musculoskeletal': 1.2.1
+      '@memoarchitect/extension-anatomy-nervous': 1.2.1
+      '@memoarchitect/ontology': 1.2.1
+
+  '@memoarchitect/extension-anatomy@1.2.1':
+    dependencies:
+      '@memoarchitect/extension-anatomy-body-regions': 1.2.1
+      '@memoarchitect/extension-anatomy-cardiovascular': 1.2.1
+      '@memoarchitect/extension-anatomy-digestive': 1.2.1
+      '@memoarchitect/extension-anatomy-endocrine': 1.2.1
+      '@memoarchitect/extension-anatomy-general': 1.2.1
+      '@memoarchitect/extension-anatomy-integumentary': 1.2.1
+      '@memoarchitect/extension-anatomy-musculoskeletal': 1.2.1
+      '@memoarchitect/extension-anatomy-nervous': 1.2.1
+      '@memoarchitect/extension-anatomy-reproductive': 1.2.1
+      '@memoarchitect/extension-anatomy-respiratory': 1.2.1
+      '@memoarchitect/extension-anatomy-urinary': 1.2.1
+      '@memoarchitect/ontology': 1.2.1
+
+  '@memoarchitect/extension-clinical@1.2.1':
+    dependencies:
+      '@memoarchitect/extension-anatomy': 1.2.1
+      '@memoarchitect/ontology': 1.2.1
+
+  '@memoarchitect/extension-risk-analysis@1.2.1':
+    dependencies:
+      '@memoarchitect/ontology': 1.2.1
+
+  '@memoarchitect/methodology-default@1.2.1':
+    dependencies:
+      '@memoarchitect/ontology': 1.2.1
+
+  '@memoarchitect/ontology@1.2.1': {}
+
+  '@memoarchitect/tools@1.2.1':
+    dependencies:
+      '@memoarchitect/extension-anatomy': 1.2.1
+      '@memoarchitect/extension-anatomy-body-regions': 1.2.1
+      '@memoarchitect/extension-anatomy-cardiovascular': 1.2.1
+      '@memoarchitect/extension-anatomy-digestive': 1.2.1
+      '@memoarchitect/extension-anatomy-endocrine': 1.2.1
+      '@memoarchitect/extension-anatomy-general': 1.2.1
+      '@memoarchitect/extension-anatomy-integumentary': 1.2.1
+      '@memoarchitect/extension-anatomy-musculoskeletal': 1.2.1
+      '@memoarchitect/extension-anatomy-nervous': 1.2.1
+      '@memoarchitect/extension-anatomy-reproductive': 1.2.1
+      '@memoarchitect/extension-anatomy-respiratory': 1.2.1
+      '@memoarchitect/extension-anatomy-urinary': 1.2.1
+      '@memoarchitect/extension-clinical': 1.2.1
+      '@memoarchitect/extension-risk-analysis': 1.2.1
+      '@memoarchitect/methodology-default': 1.2.1
+      '@memoarchitect/ontology': 1.2.1
       chalk: 5.6.2
       commander: 12.1.0
       yaml: 2.9.1
