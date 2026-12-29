@@ -197,8 +197,8 @@ describe.runIf(sysand && unzip && existsSync(example))('packing with the sysand 
         const read = (name: string) => execFileSync('unzip', ['-p', output, name], { encoding: 'utf8' });
         const info = JSON.parse(read('.project.json'));
         expect(info).toMatchObject({ name: 'temperature-alarm', version: expect.any(String) });
-        // Only the libraries the project's imports reach, not every package that could be found. The ontology imports AADL.
-        expect(info.usage.map((u: { resource: string }) => u.resource)).toEqual(['urn:kpar:@memoarchitect/ontology', 'urn:kpar:sysmlv2-aadl']);
+        // Only the libraries the project's imports reach, not every package that could be found.
+        expect(info.usage.map((u: { resource: string }) => u.resource)).toEqual(['pkg:sysand/memoarchitect/memo-ontology', 'pkg:sysand/memoarchitect/memo-methodology-default']);
         expect(info.usage[0].versionConstraint).toMatch(/^\^\d+\.\d+\.\d+/);
 
         const meta = JSON.parse(read('.meta.json'));

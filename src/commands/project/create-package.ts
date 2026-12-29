@@ -316,10 +316,8 @@ function buildProjectJson(name: string, type: string): Record<string, unknown> {
         type: type === 'device' ? 'device-model' : `${type}-package`,
         name,
         version: '0.1.0',
-        usage: type === 'ontology' ? ['kinds', 'relationships']
-            : type === 'profile' ? ['rules', 'viewpoints']
-            : type === 'library' ? ['elements']
-            : ['model'],
+        // The Sysand packages it imports from; `sysand add <publisher/name>` lists one.
+        usage: [],
     };
 }
 
@@ -344,7 +342,7 @@ function buildNpmPackageJson(
     };
     if (author) pkg.author = author;
     if (extendsPackage) {
-        pkg.dependencies = { [extendsPackage]: 'workspace:*' };
+        pkg.dependencies = { [extendsPackage]: '*' };
     }
     return pkg;
 }

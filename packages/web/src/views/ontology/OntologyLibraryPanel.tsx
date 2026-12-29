@@ -133,7 +133,7 @@ export function OntologyLibraryPanel({ onClose }: OntologyLibraryPanelProps) {
                                         </div>
                                     </div>
 
-                                    {/* Remove button (only for memo_packages — workspace packages can't be removed) */}
+                                    {/* Takes the package out of the project's dependencies */}
                                     {confirmRemove === pkg.name ? (
                                         <div className="flex gap-1">
                                             <button

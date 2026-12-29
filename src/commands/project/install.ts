@@ -1,22 +1,19 @@
 // ─── memo install ────────────────────────────────────────────────────────────
 //
-// Installs an ontology package into the current project.
-// Three install modes:
-//   memo install <git-url>       — Clone into memo_packages/ from git
-//   memo install <npm-package>   — Install via npm into node_modules/
-//   memo install <local-path>    — Symlink into memo_packages/
+// Adds a package to the project's dependencies, in the project's own package
+// manager (engine/install-package.ts):
+//   memo install <npm-package>       npm, the usual case
+//   memo install <publisher/name>    Sysand, in a project that uses it (or pkg:sysand/…)
+//   memo install <git-url>           npm, from the repository
+//   memo install <local-path>        npm, linked to the folder
 //
-// Adds the package to memo.package.yaml under `dependencies`.
-// Resolution order (handled by config-resolver):
-//   1. content manifests (memo.manifest.yaml)
-//   2. packages/<name>/                      (workspace)
-//   3. memo_packages/<name>/                 (local installs)
-//   4. node_modules/<name>/                  (npm installs)
+// A model the project builds on is also listed in memo.package.yaml under
+// `dependencies`: its elements join the project's. MEMO's own packages hold
+// definitions, so they are not.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { resolve, basename, join } from 'node:path';
-import { existsSync, readFileSync, writeFileSync, symlinkSync, lstatSync, mkdirSync } from 'node:fs';
-import { execSync } from 'node:child_process';
+import { dirname, join } from 'node:path';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import chalk from 'chalk';
 import {
@@ -24,35 +21,11 @@ import {
     findConfigFile,
     findMemoManifests,
     installContentPackage,
+    installPackage,
+    type InstalledPackage,
 } from '../../engine/index.js';
 import { detectInstallMode, readLockFile, type InstallMode } from '../../engine/index.js';
 
-
-/** Read package name from a memo.package.yaml in a directory */
-function readPackageName(dir: string): string | undefined {
-    const pkgPath = join(dir, 'memo.package.yaml');
-    if (!existsSync(pkgPath)) return undefined;
-    try {
-        const raw = readFileSync(pkgPath, 'utf-8');
-        const parsed = parseYaml(raw);
-        return parsed?.name;
-    } catch {
-        return undefined;
-    }
-}
-
-/** Read package version from a memo.package.yaml in a directory */
-function readPackageVersion(dir: string): string | undefined {
-    const pkgPath = join(dir, 'memo.package.yaml');
-    if (!existsSync(pkgPath)) return undefined;
-    try {
-        const raw = readFileSync(pkgPath, 'utf-8');
-        const parsed = parseYaml(raw);
-        return parsed?.version;
-    } catch {
-        return undefined;
-    }
-}
 
 /** Add a dependency to memo.package.yaml */
 function addDependency(configPath: string, packageName: string, version: string): void {
@@ -117,30 +90,18 @@ export async function installCommand(
 
     console.log(chalk.bold(`\n📦 Installing package (${mode})...\n`));
 
-    let packageName: string | undefined;
-    let packageVersion: string | undefined;
-    let installedDir: string;
-
-    switch (mode) {
-        case 'git':
-            ({ packageName, packageVersion, installedDir } = await installFromGit(source, projectDir));
-            break;
-        case 'local':
-            ({ packageName, packageVersion, installedDir } = await installFromLocal(source, projectDir));
-            break;
-        case 'npm':
-            ({ packageName, packageVersion, installedDir } = await installFromNpm(source, projectDir));
-            break;
-    }
-
-    if (!packageName) {
-        console.error(chalk.red('❌ Could not determine package name from installed source.'));
+    let installed: InstalledPackage;
+    try {
+        installed = installPackage(dirname(configPath), source, mode);
+    } catch (error) {
+        console.error(chalk.red(`❌ ${error instanceof Error ? error.message : error}`));
         process.exit(1);
     }
+    const { name: packageName, version: packageVersion, location } = installed;
 
     // Add dependency to memo.package.yaml (only for new-format files)
     const configFilename = configPath.split('/').pop() ?? '';
-    if (configFilename.startsWith('memo.package.')) {
+    if (configFilename.startsWith('memo.package.') && !packageName.startsWith('@memoarchitect/')) {
         addDependency(configPath, packageName, packageVersion ?? '*');
         console.log(chalk.gray(`  Added ${packageName}@${packageVersion ?? '*'} to memo.package.yaml dependencies`));
         if (readLockFile(projectDir)?.dependencies) {
@@ -149,114 +110,5 @@ export async function installCommand(
     }
 
     console.log(chalk.green(`\n✅ Installed ${packageName}${packageVersion ? ` v${packageVersion}` : ''}`));
-    console.log(chalk.gray(`  Location: ${installedDir}\n`));
-}
-
-interface InstallResult {
-    packageName: string | undefined;
-    packageVersion: string | undefined;
-    installedDir: string;
-}
-
-/**
- * Install from a git URL by cloning into memo_packages/.
- */
-async function installFromGit(source: string, projectDir: string): Promise<InstallResult> {
-    const memoPackagesDir = join(projectDir, 'memo_packages');
-    mkdirSync(memoPackagesDir, { recursive: true });
-
-    // Derive a directory name from the git URL
-    const repoName = basename(source, '.git').replace(/^git\+/, '');
-    const targetDir = join(memoPackagesDir, repoName);
-
-    if (existsSync(targetDir)) {
-        console.log(chalk.yellow(`  Directory memo_packages/${repoName} already exists, pulling latest...`));
-        try {
-            execSync('git pull', { cwd: targetDir, stdio: 'pipe' });
-        } catch (e) {
-            console.error(chalk.red(`  Failed to pull: ${e instanceof Error ? e.message : e}`));
-        }
-    } else {
-        console.log(chalk.gray(`  Cloning into memo_packages/${repoName}...`));
-        try {
-            execSync(`git clone ${source} ${targetDir}`, { stdio: 'pipe' });
-        } catch (e) {
-            console.error(chalk.red(`❌ Failed to clone: ${e instanceof Error ? e.message : e}`));
-            process.exit(1);
-        }
-    }
-
-    const packageName = readPackageName(targetDir);
-    const packageVersion = readPackageVersion(targetDir);
-
-    return { packageName, packageVersion, installedDir: targetDir };
-}
-
-/**
- * Install from a local path by creating a symlink in memo_packages/.
- */
-async function installFromLocal(source: string, projectDir: string): Promise<InstallResult> {
-    const sourcePath = resolve(projectDir, source);
-
-    if (!existsSync(sourcePath)) {
-        console.error(chalk.red(`❌ Local path does not exist: ${sourcePath}`));
-        process.exit(1);
-    }
-
-    const packageName = readPackageName(sourcePath);
-    const packageVersion = readPackageVersion(sourcePath);
-    const dirName = packageName?.replace(/^@[^/]+\//, '') ?? basename(sourcePath);
-
-    const memoPackagesDir = join(projectDir, 'memo_packages');
-    mkdirSync(memoPackagesDir, { recursive: true });
-
-    const linkPath = join(memoPackagesDir, dirName);
-
-    if (existsSync(linkPath)) {
-        // Check if it's already a symlink to the same target
-        try {
-            if (lstatSync(linkPath).isSymbolicLink()) {
-                console.log(chalk.yellow(`  Symlink memo_packages/${dirName} already exists, replacing...`));
-                const { unlinkSync } = await import('node:fs');
-                unlinkSync(linkPath);
-            } else {
-                console.error(chalk.red(`❌ memo_packages/${dirName} already exists and is not a symlink.`));
-                process.exit(1);
-            }
-        } catch {
-            console.error(chalk.red(`❌ memo_packages/${dirName} already exists.`));
-            process.exit(1);
-        }
-    }
-
-    console.log(chalk.gray(`  Symlinking memo_packages/${dirName} → ${sourcePath}`));
-    symlinkSync(sourcePath, linkPath, 'dir');
-
-    return { packageName, packageVersion, installedDir: linkPath };
-}
-
-/**
- * Install from npm into node_modules/.
- */
-async function installFromNpm(source: string, projectDir: string): Promise<InstallResult> {
-    console.log(chalk.gray(`  Running: npm install ${source}`));
-
-    try {
-        execSync(`npm install ${source}`, {
-            cwd: projectDir,
-            stdio: 'pipe',
-        });
-    } catch (e) {
-        console.error(chalk.red(`❌ npm install failed: ${e instanceof Error ? e.message : e}`));
-        process.exit(1);
-    }
-
-    // Try to find the installed package in node_modules
-    const shortName = source.replace(/@[^/]+$/, ''); // strip version suffix like @1.0.0
-    const nmDir = join(projectDir, 'node_modules', shortName);
-
-    const packageName = existsSync(nmDir) ? readPackageName(nmDir) ?? shortName : shortName;
-    const packageVersion = existsSync(nmDir) ? readPackageVersion(nmDir) : undefined;
-
-    return { packageName, packageVersion, installedDir: nmDir };
+    console.log(chalk.gray(`  Location: ${location}\n`));
 }

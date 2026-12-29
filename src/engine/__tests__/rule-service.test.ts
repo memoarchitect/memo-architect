@@ -34,7 +34,7 @@ describe('conditionExpression', () => {
 
 import { EXAMPLES } from '@memoarchitect/tools/testing';
 const example = join(EXAMPLES, 'temperature-alarm');
-const FILE = 'model/catalog/temperature_alarm.sysml';
+const FILE = 'model/systems/temperature_alarm/arch/logical/temperature_alarm.sysml';
 
 function service(name: string, toolchain: Record<string, unknown>): void {
     describe(`the rule service, through ${name}`, () => {

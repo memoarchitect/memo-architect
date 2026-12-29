@@ -42,10 +42,7 @@ export * from './plugin/index.js';
 export * from './protocol/messages.js';
 export * from './ontology/owl-exporter.js';
 export * from './operations/index.js';
-export {
-    ANATOMY_SELECTOR, FMA_INDEX_PATH, emptyAnatomyFacade, readAnatomySelectors, readFmaIndex, renderAnatomy, selectAnatomy,
-    type AnatomySelection, type FmaIndex,
-} from './anatomy/anatomy-generator.js';
+export { installPackage, packageManagerOf, removePackage, sysandNameOf, type InstalledPackage } from './install-package.js';
 export { selectedOutlineSource } from './authoring/outline-source.js';
 export { compileDeviceDhf } from './dhf/device-dhf.js';
 export { lintTemplates, templateVocabulary, type LintFinding, type TemplateVocabulary } from './dhf/template-lint.js';

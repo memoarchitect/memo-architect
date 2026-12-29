@@ -4,8 +4,11 @@
 // @memoarchitect/architect, tools and ontology, pinned to the exact version. A range would let a fresh
 // `npm install` drift from the release the lock was made with; the command names the versions.
 //
-// The lock step runs the installed `memo-architect`, not this process, so the new
-// release regenerates memo.lock.yaml.
+// The other MEMO packages the project lists (the methodology, the extensions) carry the ontology's version,
+// so they move with it. `memo migrate-packages` then adds the ones a project from before 1.2 uses without listing.
+//
+// The migrate and lock steps run the installed `memo-architect`, not this process, so the new
+// release makes them.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { execFileSync } from 'node:child_process';
@@ -64,6 +67,9 @@ function writePins(projectRoot: string, versions: UpgradeVersions): void {
     const pkg = readJson(path);
     pkg.dependencies ??= {};
     for (const name of PACKAGES) pkg.dependencies[`${SCOPE}/${name}`] = exactPin(versions[name]);
+    for (const name of Object.keys(pkg.dependencies)) {
+        if (/^@memoarchitect\/(?:methodology|extension)-/.test(name)) pkg.dependencies[name] = exactPin(versions.ontology);
+    }
     writeFileSync(path, `${JSON.stringify(pkg, null, 2)}\n`, 'utf8');
 }
 
@@ -106,6 +112,9 @@ export async function upgradeCommand(target: string | undefined, options: Upgrad
             npm(projectRoot, ['install'], true);
         }
 
+        console.log(chalk.gray('> memo migrate-packages'));
+        execFileSync('npx', ['memo-architect', 'migrate-packages'], { cwd: projectRoot, stdio: 'inherit' });
+        npm(projectRoot, ['install'], true);
         console.log(chalk.gray('> memo lock'));
         execFileSync('npx', ['memo-architect', 'lock'], { cwd: projectRoot, stdio: 'inherit' });
 

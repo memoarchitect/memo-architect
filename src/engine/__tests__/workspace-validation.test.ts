@@ -92,7 +92,7 @@ describe.runIf(compilerConfigured && examplesPresent)('memo validate --workspace
         expect(unknown).toMatchObject({ ok: false });
         expect((unknown as { message: string }).message).toMatch(/Manipulator System \(system\)/);
         // The example declares a System now; take its definition away to get a model without one.
-        const none = await withExample({ 'model/catalog/nested_architecture_dsm_system.sysml': 'package memo_examples_nested_architecture_dsm_system {}' },
+        const none = await withExample({ 'model/systems/nested_architecture_dsm/arch/logical/nested_architecture_dsm_system.sysml': 'package memo_examples_nested_architecture_dsm_system {}' },
             dsm => selectWorkspace(dsm.model, computeWorkspaceMembership(dsm.model, dsm.registries!), 'anything'), 'nested-architecture-dsm');
         expect(none).toMatchObject({ ok: false });
         expect((none as { message: string }).message).toMatch(/declares no System/);
@@ -105,7 +105,7 @@ describe.runIf(compilerConfigured && examplesPresent)('memo validate --workspace
         expect(fires(await compiledExample('multi-system'))).toBe(false);
         expect(fires(await compiledExample('nested-architecture-dsm'))).toBe(false);
         // Without its System definition the same model fires the rule.
-        expect(await withExample({ 'model/catalog/nested_architecture_dsm_system.sysml': 'package memo_examples_nested_architecture_dsm_system {}' },
+        expect(await withExample({ 'model/systems/nested_architecture_dsm/arch/logical/nested_architecture_dsm_system.sysml': 'package memo_examples_nested_architecture_dsm_system {}' },
             fires, 'nested-architecture-dsm')).toBe(true);
     }, 180_000);
 
