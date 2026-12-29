@@ -66,9 +66,15 @@ function writePins(projectRoot: string, versions: UpgradeVersions): void {
     const path = join(projectRoot, 'package.json');
     const pkg = readJson(path);
     pkg.dependencies ??= {};
-    for (const name of PACKAGES) pkg.dependencies[`${SCOPE}/${name}`] = exactPin(versions[name]);
-    for (const name of Object.keys(pkg.dependencies)) {
-        if (/^@memoarchitect\/(?:methodology|extension)-/.test(name)) pkg.dependencies[name] = exactPin(versions.ontology);
+    // A package the project lists for development stays there.
+    for (const name of PACKAGES) {
+        const listed = pkg.devDependencies?.[`${SCOPE}/${name}`] !== undefined ? pkg.devDependencies : pkg.dependencies;
+        listed[`${SCOPE}/${name}`] = exactPin(versions[name]);
+    }
+    for (const listed of [pkg.dependencies, pkg.devDependencies ?? {}]) {
+        for (const name of Object.keys(listed)) {
+            if (/^@memoarchitect\/(?:methodology|extension)-/.test(name)) listed[name] = exactPin(versions.ontology);
+        }
     }
     writeFileSync(path, `${JSON.stringify(pkg, null, 2)}\n`, 'utf8');
 }
@@ -112,9 +118,13 @@ export async function upgradeCommand(target: string | undefined, options: Upgrad
             npm(projectRoot, ['install'], true);
         }
 
-        console.log(chalk.gray('> memo migrate-packages'));
-        execFileSync('npx', ['memo-architect', 'migrate-packages'], { cwd: projectRoot, stdio: 'inherit' });
-        npm(projectRoot, ['install'], true);
+        // The packages are separate from 1.2 on; an older release has no such command.
+        const [major, minor] = versions.ontology.split('.').map(Number);
+        if (major > 1 || minor >= 2) {
+            console.log(chalk.gray('> memo migrate-packages'));
+            execFileSync('npx', ['memo-architect', 'migrate-packages'], { cwd: projectRoot, stdio: 'inherit' });
+            npm(projectRoot, ['install'], true);
+        }
         console.log(chalk.gray('> memo lock'));
         execFileSync('npx', ['memo-architect', 'lock'], { cwd: projectRoot, stdio: 'inherit' });
 
