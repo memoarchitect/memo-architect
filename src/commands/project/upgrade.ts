@@ -4,8 +4,8 @@
 // @memoarchitect/architect, tools and ontology, pinned to the exact version. A range would let a fresh
 // `npm install` drift from the release the lock was made with; the command names the versions.
 //
-// The other MEMO packages the project lists (the methodology, the extensions) carry the ontology's version,
-// so they move with it. `memo migrate-packages` then adds the ones a project from before 1.2 uses without listing.
+// The other MEMO packages the project lists (the methodology, the extensions, a layer) have versions of their own.
+// The ontology's manifest names the ones it was tested with, and they move to those. `memo migrate-packages` then adds the ones a project from before 1.2 uses without listing.
 //
 // The migrate and lock steps run the installed `memo-architect`, not this process, so the new
 // release makes them.
@@ -62,6 +62,17 @@ export function installedVersions(projectRoot: string): UpgradeVersions {
     return { architect: architect.version, tools, ontology };
 }
 
+/**
+ * The versions of the other MEMO packages that were tested with the installed ontology. Its manifest names them from
+ * 1.3 on; before that, every package had the ontology's version.
+ */
+export function testedVersions(projectRoot: string, ontology: string): (name: string) => string {
+    const manifest = join(projectRoot, 'node_modules', SCOPE, 'ontology', 'package.json');
+    const { dependencies = {}, devDependencies = {} } = existsSync(manifest) ? readJson(manifest) : {};
+    const tested: Record<string, string> = { ...devDependencies, ...dependencies };
+    return name => /^\d/.test(tested[name] ?? '') ? tested[name] : ontology;
+}
+
 function writePins(projectRoot: string, versions: UpgradeVersions): void {
     const path = join(projectRoot, 'package.json');
     const pkg = readJson(path);
@@ -71,9 +82,10 @@ function writePins(projectRoot: string, versions: UpgradeVersions): void {
         const listed = pkg.devDependencies?.[`${SCOPE}/${name}`] !== undefined ? pkg.devDependencies : pkg.dependencies;
         listed[`${SCOPE}/${name}`] = exactPin(versions[name]);
     }
+    const tested = testedVersions(projectRoot, versions.ontology);
     for (const listed of [pkg.dependencies, pkg.devDependencies ?? {}]) {
         for (const name of Object.keys(listed)) {
-            if (/^@memoarchitect\/(?:methodology|extension)-/.test(name)) listed[name] = exactPin(versions.ontology);
+            if (name.startsWith(`${SCOPE}/`) && !PACKAGES.some(known => name === `${SCOPE}/${known}`)) listed[name] = exactPin(tested(name));
         }
     }
     writeFileSync(path, `${JSON.stringify(pkg, null, 2)}\n`, 'utf8');

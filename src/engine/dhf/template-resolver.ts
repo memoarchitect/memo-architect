@@ -2,7 +2,7 @@
 //
 // Resolves DHF document templates from:
 //   1. Custom template directory (memo.dhf.yaml → template_dir)
-//   2. The installed @memoarchitect/ontology package
+//   2. The packages of the installed ontology: each layer and discipline brings its own templates
 //
 // The installed package is authoritative. A legacy nested-checkout search is
 // retained only for source trees that have not installed dependencies yet.
@@ -12,11 +12,11 @@
 
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { resolve, join, dirname } from 'node:path';
-import { contentRootKey, resolveContentPackageRoot, VENDOR_DHF_TEMPLATES_DIR } from '@memoarchitect/tools';
+import { contentFolders, contentRootKey, VENDOR_DHF_TEMPLATES_DIR } from '@memoarchitect/tools';
 
-/** Locate the ontology's dhf-templates directory. Cached after first hit. */
-const vendorTemplatesDirs = new Map<string, string | null>();
-export function findVendorTemplatesDir(startDir: string = process.cwd()): string | null {
+/** The folders with the ontology's DHF templates: each of its packages brings its own. Cached after first hit. */
+const vendorTemplatesDirs = new Map<string, string[]>();
+export function findVendorTemplatesDirs(startDir: string = process.cwd()): string[] {
     const key = contentRootKey();
     const cached = vendorTemplatesDirs.get(key);
     if (cached !== undefined) return cached;
@@ -25,9 +25,8 @@ export function findVendorTemplatesDir(startDir: string = process.cwd()): string
     // workspace this resolves to a local workspace link; standalone installs
     // resolve to the registry package.
     try {
-        const ontologyRoot = resolveContentPackageRoot();
-        const installed = join(ontologyRoot, 'src/artifacts/templates/dhf');
-        if (existsSync(installed)) { vendorTemplatesDirs.set(key, installed); return installed; }
+        const installed = contentFolders('src/artifacts/templates/dhf');
+        if (installed.length > 0) { vendorTemplatesDirs.set(key, installed); return installed; }
     } catch {
         // Fall through for dependency-free legacy source checkouts.
     }
@@ -36,14 +35,14 @@ export function findVendorTemplatesDir(startDir: string = process.cwd()): string
     let dir = resolve(startDir);
     while (true) {
         const candidate = join(dir, VENDOR_DHF_TEMPLATES_DIR);
-        if (existsSync(candidate)) { vendorTemplatesDirs.set(key, candidate); return candidate; }
+        if (existsSync(candidate)) { vendorTemplatesDirs.set(key, [candidate]); return [candidate]; }
         const parent = dirname(dir);
         if (parent === dir) break;
         dir = parent;
     }
 
-    vendorTemplatesDirs.set(key, null);
-    return null;
+    vendorTemplatesDirs.set(key, []);
+    return [];
 }
 
 /** Test hook: reset the cached vendor templates directory */
@@ -192,7 +191,7 @@ export function parseFrontmatter(content: string): { frontmatter: TemplateFrontm
  * Resolve the filesystem path for a template ID.
  * Searches:
  *   1. Custom template dir (if provided)
- *   2. Templates from @memoarchitect/ontology
+ *   2. Templates of the packages of @memoarchitect/ontology
  */
 export function resolveTemplatePath(
     templateId: string,
@@ -229,8 +228,7 @@ function buildCandidatePaths(templateId: string, customDir?: string): string[] {
         }
     }
 
-    const vendorDir = findVendorTemplatesDir();
-    if (vendorDir) {
+    for (const vendorDir of findVendorTemplatesDirs()) {
         for (const v of variants) {
             paths.push(join(vendorDir, v));
             // Also try standard-prefixed paths. Read the directories that
@@ -370,10 +368,7 @@ export function listBuiltinTemplates(): BuiltinTemplateInfo[] {
         } catch { /* skip if dir doesn't exist */ }
     }
 
-    const vendorDir = findVendorTemplatesDir();
-    if (vendorDir) {
-        scan(vendorDir, 'shared');
-    }
+    for (const vendorDir of findVendorTemplatesDirs()) scan(vendorDir, 'shared');
 
     return results;
 }

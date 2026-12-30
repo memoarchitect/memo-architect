@@ -22,7 +22,7 @@ To look at an earlier state of the model without checking it out, open it
 read-only at a commit, tag or branch:
 
 ```bash
-memo dev --at v1.2.2
+memo dev --at v1.3.0
 ```
 
 To browse the working model without being able to change it, for a review

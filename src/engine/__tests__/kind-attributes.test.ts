@@ -35,7 +35,7 @@ describe.runIf(compilerConfigured && examplesPresent)('a kind\'s attributes', ()
             const risk = kindAttributes(kinds, 'Risk');
             const probability = risk.find(item => item.attribute.name === 'probabilityEstimate')!;
             expect(probability).toMatchObject({ declaredBy: 'Risk', required: true,
-                attribute: { valueKind: 'enum', type: 'memo_core_enumerations::ProbabilityKind', multiplicity: { lower: 1, upper: 1 } } });
+                attribute: { valueKind: 'enum', type: 'memo_core_enumerations_risk::ProbabilityKind', multiplicity: { lower: 1, upper: 1 } } });
             expect(risk.find(item => item.attribute.name === 'residualProbabilityEstimate')?.required).toBe(false);
             expect(risk.find(item => item.attribute.name === 'estimationBasis')?.attribute.valueKind).toBe('string');
             expect(risk.find(item => item.attribute.name === 'foreseeableMisuseIncluded')?.attribute.valueKind).toBe('boolean');

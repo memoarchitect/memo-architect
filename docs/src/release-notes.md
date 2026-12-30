@@ -2,6 +2,21 @@
 
 Versioned under [semantic versioning](https://semver.org/). From 1.0 a breaking change raises the major number, an addition raises the minor and a correction raises the patch. Before 1.0 a breaking change to the ontology raised the minor number. Every release is tagged in the repository. The notes for all three packages are also on [memoarchitect.com/releases.html](https://memoarchitect.com/releases.html).
 
+## 1.3.0
+
+Uses MEMO Ontology and Tools 1.3.0 exactly, and installs them. The ontology is now one package for each layer and discipline.
+
+**A project made with 1.2 needs no change.** Its model and its documents give the same result. `memo upgrade` moves its MEMO packages to the versions that were tested together. If the project has a `syside.toml`, the command also adds the folders of the new packages to it.
+
+The other way round, Architect 1.3 opens a project that stays on MEMO 1.2, with the MEMO packages of that project. Clinical 1.3 beside an ontology of 1.2 is an error that names both versions, and `memo upgrade` corrects it.
+
+### Changed
+
+- **Document templates** come from the package of their layer or discipline. The template ids are the same.
+- **Clinical procedures are part of the ontology**, so `import memo::*` brings them in. The clinical extension is still a package of its own.
+- **The clinical extension no longer brings in the anatomy structures.** `memo upgrade` adds `@memoarchitect/extension-anatomy` to a project that uses them.
+- **`memo upgrade`** moves each MEMO package to its own version. The packages share the first number only: see [Versions and releases](https://memoarchitect.com/memo/reference/versions/).
+
 ## 1.2.2
 
 Uses MEMO Ontology and Tools 1.2.2 exactly.

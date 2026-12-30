@@ -15,9 +15,9 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
-import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolveContentPackageRoot } from '@memoarchitect/tools';
+import { contentFolders } from '@memoarchitect/tools';
 import { buildProjectSnapshot, modelViewLayouts } from '../lib/engine/index.js';
 import { readBook } from '../lib/engine/model/book-page.js';
 import { sharedBookPages } from '../lib/engine/server/dashboard-store.js';
@@ -96,7 +96,7 @@ export function exportBooks(pages, viewpoints, diagrams, warn = console.warn) {
 // Keep source references useful offline without publishing checkout or installation paths.
 // Only rewrite compiler metadata. A label, document or link can contain arbitrary text.
 function portableSources(root) {
-    const roots = [[root, ''], [resolveContentPackageRoot(), '@memoarchitect/ontology/']];
+    const roots = [[root, ''], ...contentFolders('.').map(folder => [folder, `${JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8')).name}/`])];
     return (key, value) => {
         if (typeof value !== 'string' || !['sourceUri', 'sourceFile', 'file'].includes(key)) return value;
         const file = value.startsWith('file:') ? fileURLToPath(value) : value;

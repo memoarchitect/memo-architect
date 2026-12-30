@@ -6,7 +6,7 @@ import {
     installLockedPackages, ontologyDrift, ontologyRootAt, withContentPackageRoot, findVendorStandardsDir,
     discoverLibraryRoots,
 } from '../index.js';
-import { findVendorTemplatesDir, listBuiltinTemplates } from '../dhf/template-resolver.js';
+import { findVendorTemplatesDirs, listBuiltinTemplates } from '../dhf/template-resolver.js';
 import { requiredTemplates } from '../dhf/device-dhf.js';
 
 // ─── A pinned build reads its commit's ontology ──────────────────────────────
@@ -89,12 +89,12 @@ describe('a pinned build reads the commit templates and standards', () => {
         const root = ontologyRootAt(dir)!;
         expect(root).toBe(realpathSync.native(join(dir, 'node_modules', '@memoarchitect', 'ontology')));
 
-        const outside = findVendorTemplatesDir();
-        expect(withContentPackageRoot(root, () => findVendorTemplatesDir())).toBe(join(root, 'src/artifacts/templates/dhf'));
+        const outside = findVendorTemplatesDirs();
+        expect(withContentPackageRoot(root, () => findVendorTemplatesDirs())).toEqual([join(root, 'src/artifacts/templates/dhf')]);
         expect(withContentPackageRoot(root, () => findVendorStandardsDir())).toBe(join(root, 'src/artifacts/standards'));
         expect(withContentPackageRoot(root, () => listBuiltinTemplates().map(t => t.id))).toContain('old-only/commit-template');
         // The scope does not leak: the installation's own content is read outside it, cache included.
-        expect(findVendorTemplatesDir()).toBe(outside);
+        expect(findVendorTemplatesDirs()).toEqual(outside);
         expect(listBuiltinTemplates().map(t => t.id)).not.toContain('old-only/commit-template');
     });
 });

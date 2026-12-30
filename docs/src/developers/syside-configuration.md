@@ -9,12 +9,17 @@ When using **Sensmetry SysIDE** as your SysML v2 compiler or IDE extension along
 ```toml
 include = [
     "node_modules/@memoarchitect/ontology/src",
+    "node_modules/@memoarchitect/core/src",
+    "node_modules/@memoarchitect/operational/src",
+    # … one line for each layer and discipline the ontology brings in
     "node_modules/@memoarchitect/methodology-default/src",
 ]
 ```
 
+From MEMO 1.3, each layer and discipline is a package with a folder of its own. In a project made with an earlier version, run `memo migrate-packages` after the update: it adds the missing folders to `syside.toml`.
+
 Add a line for each extension the project uses, such as
-`node_modules/@memoarchitect/extension-clinical/src`.
+`node_modules/@memoarchitect/extension-anatomy/src`.
 
 SysIDE discovers `syside.toml` at the project root, indexes the installed ontology packages as external libraries, and validates your project's `model/` files against them.
 
