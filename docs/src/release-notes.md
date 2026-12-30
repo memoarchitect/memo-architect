@@ -2,6 +2,15 @@
 
 Versioned under [semantic versioning](https://semver.org/). From 1.0 a breaking change raises the major number, an addition raises the minor and a correction raises the patch. Before 1.0 a breaking change to the ontology raised the minor number. Every release is tagged in the repository. The notes for all three packages are also on [memoarchitect.com/releases.html](https://memoarchitect.com/releases.html).
 
+## 1.2.1
+
+Uses MEMO Ontology and Tools 1.2.1 exactly. The anatomy is now one package per organ system.
+
+### Changed
+
+- **A project can install only the anatomy it uses**, for example `@memoarchitect/extension-anatomy-cardiovascular`. `@memoarchitect/extension-anatomy` brings in all of them, so a project that uses it does not have to change. See [Anatomy](modeling/extensions/anatomy.md).
+- Every MEMO package is small enough for Sysand, so the anatomy, clinical and risk analysis packages can be installed from there too.
+
 ## 1.2.0
 
 Uses MEMO Ontology and Tools 1.2.0 exactly. The methodology and each extension are now packages of their own.

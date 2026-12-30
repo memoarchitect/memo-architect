@@ -13,7 +13,7 @@ node scripts/pack-standalone.mjs     # builds everything, emits dist-standalone/
 | --- | --- | --- |
 | `memoarchitect-ontology-*.tgz` | `@memoarchitect/ontology` — the ontology | memo |
 | `memoarchitect-methodology-default-*.tgz` | `@memoarchitect/methodology-default` — the default methodology | memo |
-| `memoarchitect-extension-*.tgz` | `@memoarchitect/extension-anatomy`, `-clinical` and `-risk-analysis` | memo |
+| `memoarchitect-extension-*.tgz` | `@memoarchitect/extension-anatomy` and its organ systems, `-clinical` and `-risk-analysis` | memo |
 | `memoarchitect-tools-*.tgz` | `@memoarchitect/tools` — engine, headless operations, and `memo` CLI | memo |
 | `memoarchitect-architect-*.tgz` | `@memoarchitect/architect` — visual workbench and viewer CLI | memo-architect |
 
