@@ -8,7 +8,9 @@ Uses MEMO Ontology and Tools 1.3.0 exactly, and installs them. The ontology is n
 
 **A project made with 1.2 needs no change.** Its model and its documents give the same result. `memo upgrade` moves its MEMO packages to the versions that were tested together. If the project has a `syside.toml`, the command also adds the folders of the new packages to it.
 
-The other way round, Architect 1.3 opens a project that stays on MEMO 1.2, with the MEMO packages of that project. Clinical 1.3 beside an ontology of 1.2 is an error that names both versions, and `memo upgrade` corrects it.
+**Architect always uses the ontology it comes with**, because its pages and documents build on it. That also holds when the `package.json` of a project lists another version. Architect then says which versions the project lists and which are in use, in the terminal and at the top of the app. Your own packages and extensions are read as before. A release opened from the history still uses the versions of that release.
+
+**`memo upgrade` also makes the changes a new version needs in a project.** Every MEMO version with such a change brings a script, and the command runs all of them, also when the project skipped versions.
 
 ### Changed
 

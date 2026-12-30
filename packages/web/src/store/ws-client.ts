@@ -660,6 +660,9 @@ function handleMessage(msg: ExtendedServerMessage): void {
             // A release of one system opens on that system, for this session only (a pinned view saves nothing).
             if (msg.payload.workspace) useModelStore.setState({ workspace: msg.payload.workspace });
             break;
+        case 'versions:notice':
+            useModelStore.setState({ versionNotice: msg.payload.message });
+            break;
         case 'versions:update':
             store.setVersionRefs(msg.payload.refs);
             break;

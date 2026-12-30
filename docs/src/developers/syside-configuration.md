@@ -16,7 +16,7 @@ include = [
 ]
 ```
 
-From MEMO 1.3, each layer and discipline is a package with a folder of its own. In a project made with an earlier version, run `memo migrate-packages` after the update: it adds the missing folders to `syside.toml`.
+From MEMO 1.3, each layer and discipline is a package with a folder of its own. In a project made with an earlier version, run `memo migrate` after the update: it adds the missing folders to `syside.toml`.
 
 Add a line for each extension the project uses, such as
 `node_modules/@memoarchitect/extension-anatomy/src`.

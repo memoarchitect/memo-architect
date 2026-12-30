@@ -5,7 +5,7 @@
 // `npm install` drift from the release the lock was made with; the command names the versions.
 //
 // The other MEMO packages the project lists (the methodology, the extensions, a layer) have versions of their own.
-// The ontology's manifest names the ones it was tested with, and they move to those. `memo migrate-packages` then adds the ones a project from before 1.2 uses without listing.
+// The ontology's manifest names the ones it was tested with, and they move to those. `memo migrate` then adds the ones a project from before 1.2 uses without listing.
 //
 // The migrate and lock steps run the installed `memo-architect`, not this process, so the new
 // release makes them.
@@ -67,7 +67,9 @@ export function installedVersions(projectRoot: string): UpgradeVersions {
  * 1.3 on; before that, every package had the ontology's version.
  */
 export function testedVersions(projectRoot: string, ontology: string): (name: string) => string {
-    const manifest = join(projectRoot, 'node_modules', SCOPE, 'ontology', 'package.json');
+    // The ontology Architect uses: a project that lists another version has that one in `node_modules` and this one inside Architect.
+    const inside = join(projectRoot, 'node_modules', SCOPE, 'architect', 'node_modules', SCOPE, 'ontology', 'package.json');
+    const manifest = existsSync(inside) ? inside : join(projectRoot, 'node_modules', SCOPE, 'ontology', 'package.json');
     const { dependencies = {}, devDependencies = {} } = existsSync(manifest) ? readJson(manifest) : {};
     const tested: Record<string, string> = { ...devDependencies, ...dependencies };
     return name => /^\d/.test(tested[name] ?? '') ? tested[name] : ontology;
@@ -130,10 +132,10 @@ export async function upgradeCommand(target: string | undefined, options: Upgrad
             npm(projectRoot, ['install'], true);
         }
 
-        // The packages are separate from 1.2 on; an older release has no such command.
+        // The scripts of every version between the project and this one. A release before 1.2 has no such command, and 1.2 knows it only as `migrate-packages`.
         const [major, minor] = versions.ontology.split('.').map(Number);
         if (major > 1 || minor >= 2) {
-            console.log(chalk.gray('> memo migrate-packages'));
+            console.log(chalk.gray('> memo migrate'));
             execFileSync('npx', ['memo-architect', 'migrate-packages'], { cwd: projectRoot, stdio: 'inherit' });
             npm(projectRoot, ['install'], true);
         }

@@ -213,7 +213,7 @@ See [Import Existing Data](importing-data.md) and [DHF Workbench](dhf-workbench.
 | `memo status get \| set` | Inspect or update element lifecycle status (`proposed`, `inReview`, `reviewed`, `released`). |
 | `memo element identities \| write` | Inspect stable element identities or write element updates programmatically. |
 | `memo interfaces <a> <b>` | List every interface between two elements, of any kind or layer. |
-| `memo migrate-packages [dir]` | Move a project from before 1.2 to the separate packages: imports, dependencies and [anatomy](../modeling/extensions/anatomy.md). |
+| `memo migrate [dir]` | Change a project made with an older MEMO to fit the installed version. `memo upgrade` runs it. `--dry-run` lists the changes only. |
 | `memo install [source]` | Install locked MEMO content, or add a package as a dependency from npm, Sysand, git or a path. |
 | `memo lock` / `upgrade [version]` | Re-lock the ontology, or move to one release of Architect, Tools and Ontology. |
 | `memo convert` | Convert or migrate project files to the current MEMO layout. |

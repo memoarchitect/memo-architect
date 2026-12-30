@@ -30,6 +30,12 @@ describe('memo upgrade', () => {
         }));
         const tested = testedVersions(root, '1.4.0');
         expect(['risk', 'extension-anatomy-nervous', 'methodology-default'].map(name => tested(`@memoarchitect/${name}`))).toEqual(['1.3.2', '1.3.0', '1.4.0']);
+
+        // A project that lists an older ontology: Architect has its own inside, and that one names the versions.
+        const inside = join(root, 'node_modules', '@memoarchitect', 'architect', 'node_modules', '@memoarchitect', 'ontology');
+        mkdirSync(inside, { recursive: true });
+        writeFileSync(join(inside, 'package.json'), JSON.stringify({ version: '1.5.0', dependencies: { '@memoarchitect/risk': '1.5.0' } }));
+        expect(testedVersions(root, '1.5.0')('@memoarchitect/risk')).toBe('1.5.0');
     });
 
     it('says to install first when Architect is missing', () => {

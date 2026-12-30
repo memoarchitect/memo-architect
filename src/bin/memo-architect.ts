@@ -22,12 +22,15 @@ import { EXPERIMENTAL_FLAG_DESCRIPTION, resolveFeatureGrants } from '../feature-
 import { registerProjectCommands } from '../commands/project/register.js';
 import { resolveOption } from '../commands/resolve-option.js';
 import {
-    applyToolchainCliOptions, defaultRegistry, registerToolsCommands, Stage1RejectedError, pinnedTarget, ProjectNamesUserSettingError, toolchainOptionName, ToolchainNotConfiguredError, UnknownProviderError,
+    applyToolchainCliOptions, defaultRegistry, registerToolsCommands, Stage1RejectedError, pinnedTarget, ProjectNamesUserSettingError, toolchainOptionName, ToolchainNotConfiguredError, UnknownProviderError, useBundledPackages,
 } from '../engine/index.js';
 import { nodeSecurityWarning } from '../engine/index.js';
 
 // The version is the package's own, which scripts/sync-version.mjs stamps from VERSION.
 const { version } = createRequire(import.meta.url)('../../package.json') as { version: string };
+
+// Architect's pages and documents build on the ontology it comes with, so a project that lists another version is read with it too.
+useBundledPackages();
 
 const program = new Command();
 
