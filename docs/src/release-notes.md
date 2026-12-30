@@ -16,7 +16,7 @@ Uses MEMO Ontology and Tools 1.3.0 exactly, and installs them. The ontology is n
 
 - **Document templates** come from the package of their layer or discipline. The template ids are the same.
 - **Clinical procedures are part of the ontology**, so `import memo::*` brings them in. The clinical extension is still a package of its own.
-- **The clinical extension no longer brings in the anatomy structures.** `memo upgrade` adds `@memoarchitect/extension-anatomy` to a project that uses them.
+- **The clinical extension no longer brings in the anatomy structures.** `memo upgrade` adds the packages of the body systems to a project that uses them.
 - **`memo upgrade`** moves each MEMO package to its own version. The packages share the first number only: see [Versions and releases](https://memoarchitect.com/memo/reference/versions/).
 
 ## 1.2.2
