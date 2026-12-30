@@ -1387,7 +1387,7 @@
     "name": "LogicalComponent",
     "label": "Logical component",
     "color": "#00897B",
-    "superType": "MemoPart",
+    "superType": "MemoProductItem",
     "layer": "logical"
    },
    {
@@ -1425,6 +1425,12 @@
     "label": "Port",
     "color": "#00695C",
     "superType": "MemoElement",
+    "layer": "core"
+   },
+   {
+    "name": "MemoProductItem",
+    "label": "Product item",
+    "superType": "MemoPart",
     "layer": "core"
    },
    {
@@ -1511,12 +1517,6 @@
     "superType": "MemoRelationship"
    },
    {
-    "name": "interactsInContext",
-    "label": "Interacts in context",
-    "sysmlName": "InteractsInContext",
-    "superType": "MemoRelationship"
-   },
-   {
     "name": "tracesRisk",
     "label": "Traces risk",
     "sysmlName": "TracesRisk",
@@ -1532,6 +1532,12 @@
     "name": "mitigates",
     "label": "Mitigates",
     "sysmlName": "Mitigates",
+    "superType": "MemoRelationship"
+   },
+   {
+    "name": "interactsInContext",
+    "label": "Interacts in context",
+    "sysmlName": "InteractsInContext",
     "superType": "MemoRelationship"
    },
    {

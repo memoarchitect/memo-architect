@@ -11,7 +11,7 @@ const cybersecurity = dirname(createRequire(realpathSync(ontology)).resolve('@me
 
 export const exchangeFieldKind = (): KindDefinitionDTO => ({
     name: 'ExchangeField', construct: 'part def',
-    exchangeFields: [...readFileSync(join(cybersecurity, 'src/viewpoints/rendering/memo_rendering_cybersecurity.sysml'), 'utf8').matchAll(/: ExchangeField \{(.*)\}/g)].map(([, body]) => {
+    exchangeFields: [...readFileSync(join(cybersecurity, 'src/assurance/cybersecurity/viewpoints/rendering/memo_rendering_cybersecurity.sysml'), 'utf8').matchAll(/: ExchangeField \{(.*)\}/g)].map(([, body]) => {
         const text = (name: string) => new RegExp(`:>> ${name} = "([^"]*)"`).exec(body)?.[1];
         const [table, column] = text('exchangeColumn')!.split('.');
         return { format: text('exchangeFormat')!, table, column, sources: [], derivation: text('derivation'), importedKind: text('importedKind'), blankReason: text('blankReason'), ...(body.includes('addedColumn = true') ? { added: true } : {}) };

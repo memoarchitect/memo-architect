@@ -20,7 +20,7 @@ describe('vendor template resolution', () => {
     it('finds the template folder of every ontology package that has one', () => {
         const dirs = findVendorTemplatesDirs();
         expect(dirs.length).toBeGreaterThan(1);
-        for (const dir of dirs) expect(dir).toMatch(/src[/\\]artifacts[/\\]templates[/\\]dhf$/);
+        for (const dir of dirs) expect(dir).toMatch(/[/\\]templates[/\\]dhf$/);
     });
 
     it('loads a template by standard-prefixed id', () => {
