@@ -26,7 +26,7 @@ it.skipIf(!compilerConfigured)('is what the compiler makes of its source', async
             relationships: relationships.map(({ provenance: _from, sourceRange: _range, ...rel }) => rel),
             registries: {
                 kinds: [...used].sort().flatMap(name => { const kind = kinds.get(name); return kind ? [{ name, label: kind.label, color: kind.color, superType: kind.superType, layer: kind.layer }] : []; }),
-                relationships: project.registries!.relationshipRegistry!.toDefinitionDTOs().filter(({ name }) => types.has(name))
+                relationships: project.registries!.relationshipRegistry!.toDefinitionDTOs().filter(({ name }) => types.has(name)).sort((a, b) => a.name < b.name ? -1 : 1)
                     .map(({ name, label, sysmlName, superType, nativeKeyword }) => ({ name, label, sysmlName, superType, nativeKeyword })),
             },
         }));

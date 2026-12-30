@@ -1511,15 +1511,33 @@
   ],
   "relationships": [
    {
-    "name": "invokesFunction",
-    "label": "Invokes function",
-    "sysmlName": "InvokesFunction",
+    "name": "allocatedTo",
+    "label": "Allocated to",
+    "sysmlName": "AllocatedTo",
+    "nativeKeyword": "allocate"
+   },
+   {
+    "name": "bind",
+    "label": "Binding",
+    "sysmlName": "BindingConnector",
+    "nativeKeyword": "bind"
+   },
+   {
+    "name": "composes",
+    "label": "Composes",
+    "sysmlName": "Composes",
+    "nativeKeyword": "nesting"
+   },
+   {
+    "name": "interactsInContext",
+    "label": "Interacts in context",
+    "sysmlName": "InteractsInContext",
     "superType": "MemoRelationship"
    },
    {
-    "name": "tracesRisk",
-    "label": "Traces risk",
-    "sysmlName": "TracesRisk",
+    "name": "invokesFunction",
+    "label": "Invokes function",
+    "sysmlName": "InvokesFunction",
     "superType": "MemoRelationship"
    },
    {
@@ -1535,34 +1553,16 @@
     "superType": "MemoRelationship"
    },
    {
-    "name": "interactsInContext",
-    "label": "Interacts in context",
-    "sysmlName": "InteractsInContext",
-    "superType": "MemoRelationship"
-   },
-   {
-    "name": "allocatedTo",
-    "label": "Allocated to",
-    "sysmlName": "AllocatedTo",
-    "nativeKeyword": "allocate"
-   },
-   {
-    "name": "composes",
-    "label": "Composes",
-    "sysmlName": "Composes",
-    "nativeKeyword": "nesting"
-   },
-   {
     "name": "succession",
     "label": "Succession",
     "sysmlName": "Succession",
     "nativeKeyword": "succession"
    },
    {
-    "name": "bind",
-    "label": "Binding",
-    "sysmlName": "BindingConnector",
-    "nativeKeyword": "bind"
+    "name": "tracesRisk",
+    "label": "Traces risk",
+    "sysmlName": "TracesRisk",
+    "superType": "MemoRelationship"
    }
   ]
  }
