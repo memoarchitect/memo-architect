@@ -8,6 +8,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import {
+    indexKinds,
     endAllowedByRules, findRelationshipDefinition, isAuthorableRelationship, legalRelationshipsForElement,
     type KindDefinitionDTO, type MemoElement, type MemoModelDTO, type MemoRelationship, type OntologyRegistriesDTO,
     type RelationshipDefinitionDTO, type RelationshipDirection, type RelationshipEndScopes,
@@ -111,7 +112,7 @@ export function childKindOptions(
     });
     // A sibling of a project's own definition is a usage of that one step; a new step is more likely another of the
     // ontology kind it specializes, so that kind comes first.
-    const byName = new Map(registries.kinds.map(kind => [kind.name, kind]));
+    const byName = indexKinds(registries.kinds);
     const ontologyKindOf = (name: string): string => {
         let current = byName.get(name);
         for (let guard = 0; current?.origin === 'project' && current.superType && guard < 16; guard++) current = byName.get(current.superType);
