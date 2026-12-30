@@ -455,7 +455,7 @@
     "usageType": "MemoState"
    },
    "owner": "patrol_cart::doorModes",
-   "typedBy": "memo_core_common::MemoState",
+   "typedBy": "memo_core_elements::MemoState",
    "shortId": "MMX-9",
    "uuid": "1dc294c3-3f5f-5c6e-8bf1-57300ab81192",
    "idFamily": "MMX",
@@ -476,7 +476,7 @@
     "usageType": "MemoState"
    },
    "owner": "patrol_cart::doorModes",
-   "typedBy": "memo_core_common::MemoState",
+   "typedBy": "memo_core_elements::MemoState",
    "shortId": "MMX-10",
    "uuid": "8ae3436d-0eda-5c2f-8663-f052d27b9b50",
    "idFamily": "MMX",
@@ -537,7 +537,7 @@
     "usageType": "MemoState"
    },
    "owner": "patrol_cart::cartModes",
-   "typedBy": "memo_core_common::MemoState",
+   "typedBy": "memo_core_elements::MemoState",
    "shortId": "MMX-8",
    "uuid": "bf607404-47c5-59cc-984f-b78a281ee106",
    "idFamily": "MMX",
@@ -558,7 +558,7 @@
     "usageType": "MemoState"
    },
    "owner": "patrol_cart::cartModes",
-   "typedBy": "memo_core_common::MemoState",
+   "typedBy": "memo_core_elements::MemoState",
    "shortId": "MMX-5",
    "uuid": "437a2d60-0959-5a2c-9a18-cc3d68685c4e",
    "idFamily": "MMX",
@@ -579,7 +579,7 @@
     "usageType": "MemoState"
    },
    "owner": "patrol_cart::cartModes::active",
-   "typedBy": "memo_core_common::MemoState",
+   "typedBy": "memo_core_elements::MemoState",
    "shortId": "MMX-6",
    "uuid": "3a3af58f-4839-5035-af15-68548da2d616",
    "idFamily": "MMX",
@@ -600,7 +600,7 @@
     "usageType": "MemoState"
    },
    "owner": "patrol_cart::cartModes::active",
-   "typedBy": "memo_core_common::MemoState",
+   "typedBy": "memo_core_elements::MemoState",
    "shortId": "MMX-7",
    "uuid": "ed2ffac5-30d7-5f9a-be12-48619e341557",
    "idFamily": "MMX",
@@ -890,7 +890,7 @@
     "label": "Cart does not stop",
     "usageType": "Hazard"
    },
-   "typedBy": "memo_assurance_safety_risk::Hazard",
+   "typedBy": "memo_assurance_risk::Hazard",
    "shortId": "HZD-4",
    "uuid": "fae254c5-ccb1-5ec1-a83f-e45389075c60",
    "idFamily": "HZD",
@@ -909,7 +909,7 @@
     "label": "Cart moves among people",
     "usageType": "HazardousSituation"
    },
-   "typedBy": "memo_assurance_safety_risk::HazardousSituation",
+   "typedBy": "memo_assurance_risk::HazardousSituation",
    "shortId": "HZD-3",
    "uuid": "954caa01-d51f-50cc-b013-58a3d952e8db",
    "idFamily": "HZD",
@@ -928,7 +928,7 @@
     "label": "Impact injury",
     "usageType": "Harm"
    },
-   "typedBy": "memo_assurance_safety_risk::Harm",
+   "typedBy": "memo_assurance_risk::Harm",
    "shortId": "HRM-2",
    "uuid": "cc7c89d9-bebf-5a3e-aae9-7e4f6f9d46eb",
    "idFamily": "HRM",
@@ -947,7 +947,7 @@
     "label": "Spring brake",
     "usageType": "RiskControlMeasure"
    },
-   "typedBy": "memo_assurance_safety_risk::RiskControlMeasure",
+   "typedBy": "memo_assurance_risk::RiskControlMeasure",
    "shortId": "RSK-2",
    "uuid": "265aa465-6da8-57cf-9932-80e4a4d6fefe",
    "idFamily": "RSK",

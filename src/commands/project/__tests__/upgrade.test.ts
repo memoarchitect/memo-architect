@@ -21,7 +21,7 @@ describe('memo upgrade', () => {
 
     it('moves each other MEMO package to the version its ontology was tested with', () => {
         const root = mkdtempSync(join(tmpdir(), 'memo-upgrade-'));
-        // An ontology from before 1.3 names none: every package has its version.
+        // An ontology from before 2.0 names none: every package has its version.
         expect(testedVersions(root, '1.2.1')('@memoarchitect/extension-anatomy-nervous')).toBe('1.2.1');
         const dir = join(root, 'node_modules', '@memoarchitect', 'ontology');
         mkdirSync(dir, { recursive: true });

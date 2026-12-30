@@ -64,7 +64,7 @@ export function installedVersions(projectRoot: string): UpgradeVersions {
 
 /**
  * The versions of the other MEMO packages that were tested with the installed ontology. Its manifest names them from
- * 1.3 on; before that, every package had the ontology's version.
+ * 2.0 on; before that, every package had the ontology's version.
  */
 export function testedVersions(projectRoot: string, ontology: string): (name: string) => string {
     // The ontology Architect uses: a project that lists another version has that one in `node_modules` and this one inside Architect.

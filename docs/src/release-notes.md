@@ -2,22 +2,22 @@
 
 Versioned under [semantic versioning](https://semver.org/). From 1.0 a breaking change raises the major number, an addition raises the minor and a correction raises the patch. Before 1.0 a breaking change to the ontology raised the minor number. Every release is tagged in the repository. The notes for all three packages are also on [memoarchitect.com/releases.html](https://memoarchitect.com/releases.html).
 
-## 1.3.0
+## 2.0.0
 
-Uses MEMO Ontology and Tools 1.3.0 exactly, and installs them. The ontology is now one package for each layer and discipline.
+Uses MEMO Ontology and Tools 2.0.0 exactly, and installs them.
 
-**Almost every project made with 1.2 works as it is**, with the same documents. `memo upgrade` makes the few changes that can be needed, which [What stays the same in 1.x](https://memoarchitect.com/memo/reference/stability/) lists. It moves the MEMO packages to the versions that were tested together. If the project has a `syside.toml`, it also adds the folders of the new packages to it.
+**Update a project with `memo upgrade`.** It brings a project from any 1.x version to 2.0, makes the changes the new ontology needs, and lists each one. Commit your project first. [Moving to 2.0](https://memoarchitect.com/memo/reference/stability/#moving-to-20) lists the names that changed. A project that imports `memo::*` and uses the common types needs no change.
 
-**Architect always uses the ontology it comes with**, because its pages and documents build on it. That also holds when the `package.json` of a project lists another version. Architect then says which versions the project lists and which are in use, in the terminal and at the top of the app. Your own packages and extensions are read as before. A release opened from the history still uses the versions of that release.
-
-**`memo upgrade` also makes the changes a new version needs in a project.** Every MEMO version with such a change brings a script, and the command runs all of them, also when the project skipped versions.
+**The pages and what they do are the same.** Nothing was removed from Architect.
 
 ### Changed
 
+- **The ontology is organized as the MEMO V-model**: the five layers from operational to realization, the five disciplines, and one package for each. `import memo::*` still brings in all of it, now with clinical procedures and the extended risk records.
+- **Architect always uses the ontology it comes with**, because its pages and documents build on it. That also holds when the `package.json` of a project lists another version. Architect then says which versions the project lists and which are in use, in the terminal and at the top of the app. Your own packages and extensions are read as before. A release opened from the history still uses the versions of that release.
+- **Residual risk is checked** also when a `Risk` states its residual estimate itself. A project can have new findings from the three rules on residual risk.
 - **Document templates** come from the package of their layer or discipline. The template ids are the same.
-- **Clinical procedures are part of the ontology**, so `import memo::*` brings them in. The clinical extension is still a package of its own.
 - **The clinical extension no longer brings in the anatomy structures.** `memo upgrade` adds the packages of the body systems to a project that uses them.
-- **`memo upgrade`** moves each MEMO package to its own version. The packages share the first number only: see [Versions and releases](https://memoarchitect.com/memo/reference/versions/).
+- **`memo upgrade`** moves each MEMO package to its own version and adds the folders of the new packages to a `syside.toml`. The packages share the first number only: see [Versions and releases](https://memoarchitect.com/memo/reference/versions/).
 
 ## 1.2.2
 

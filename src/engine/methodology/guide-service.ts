@@ -41,7 +41,7 @@ export function evaluateWorkspaceGuide(input: GuideServiceInput): GuideResult {
     const { api, model, registries, constraints, packages } = input;
     const sources = readGuideSources(api, packages);
     const base: GuideResult = { steps: [], methodologies: [...packages], layers: sources.layers, roleViews: sources.roleViews };
-    if (sources.steps.length === 0) return { ...base, error: 'The method has no steps: no methodology in the chain declares a MethodologyWorkflowStep.' };
+    if (sources.steps.length === 0) return { ...base, error: 'The method has no steps: no methodology in the chain declares a ModelingStep.' };
 
     let workspace;
     if (input.workspace) {

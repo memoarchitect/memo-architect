@@ -15,7 +15,7 @@ const config = { toolchain: { compiler: process.env.MEMO_TOOLCHAIN_COMPILER } } 
 const HISTORY = 'model/catalog/sos/design_history.sysml';
 
 const LIST = `package robot_cell_family_design_history {
-    private import memo_core_common::*;
+    private import memo_core_elements::*;
     private import memo_core_dimensions::*;
     private import memo_core_enumerations::*;
     private import memo_artifacts_configuration_management::*;

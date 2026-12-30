@@ -1,6 +1,6 @@
 {
   "name": "@memoarchitect/architect",
-  "version": "1.3.0",
+  "version": "2.0.0",
   "description": "Architecture-centric, federated MBSE workbench & DHF generator for regulated medical devices — live browser diagrams, traceability, BOM/SBOM import, V&V workflows, and Word/PDF export",
   "homepage": "https://memoarchitect.com/memo-architect/",
   "type": "module",
@@ -57,8 +57,8 @@
     "check:budgets": "node scripts/runtime-budgets.mjs"
   },
   "dependencies": {
-    "@memoarchitect/ontology": "1.3.0",
-    "@memoarchitect/tools": "1.3.0",
+    "@memoarchitect/ontology": "2.0.0",
+    "@memoarchitect/tools": "2.0.0",
     "chalk": "^5.3.0",
     "chokidar": "^4.0.0",
     "class-variance-authority": "^0.7.1",
@@ -75,7 +75,6 @@
     "yaml": "^2.9.1"
   },
   "devDependencies": {
-    "@memoarchitect/extension-risk-analysis": "1.3.0",
     "@dagrejs/dagre": "^2.0.0",
     "@maxgraph/core": "^0.24.0",
     "@monaco-editor/react": "^4.7.0",

@@ -16,9 +16,9 @@ const RECORDS = 'model/catalog/sos/release_records.sysml';
 
 describe('the imports a written declaration needs', () => {
     it('adds the ones a file lacks, and none to a file that imports all of MEMO', () => {
-        expect(withImports('package p {\n}\n', ['memo_core_common'])).toBe('package p {\n    private import memo_core_common::*;\n}\n');
+        expect(withImports('package p {\n}\n', ['memo_core_elements'])).toBe('package p {\n    private import memo_core_elements::*;\n}\n');
         const all = 'package p {\n    private import memo::*;\n}\n';
-        expect(withImports(all, ['memo_core_common'])).toBe(all);
+        expect(withImports(all, ['memo_core_elements'])).toBe(all);
     });
 });
 

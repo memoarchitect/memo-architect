@@ -39,7 +39,7 @@ no new metaclass and no parallel relationship set:
 
 ## Use an extension in a project
 
-`clinical`, `anatomy` and `risk-analysis` are packages of their own. Install the
+`clinical` and `anatomy` are packages of their own. Install the
 one you need, from npm or, in a project that uses Sysand, from Sysand:
 
 ```bash

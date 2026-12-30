@@ -38,11 +38,11 @@ const SAMPLE = `package sample {
     }
     part server : System { port cable { in item reading :> data::reading; out item order : data::Order; } }
     part phone : LogicalComponent { port radio : WirelessPort { in item reading :> data::reading; } }
-    interface cable : Interface connect plant.climate.control.controller.cable to server.cable { attribute :>> protocol = "HTTPS"; @MemoIdentity { :>> label = "Site cable"; :>> shortDescription = "To the server"; } }
-    interface radio : Interface connect plant.climate.control.controller.radio to phone.radio;
-    interface wire : Interface connect plant.climate.control.controller.wire to plant.climate.panel.wire;
-    interface toRing : Interface connect plant.climate.control.controller.bus to plant.climate.ring.a;
-    interface fromRing : Interface connect plant.climate.panel.bus to plant.climate.ring.b;
+    interface cable : MemoInterface connect plant.climate.control.controller.cable to server.cable { attribute :>> protocol = "HTTPS"; @MemoIdentity { :>> label = "Site cable"; :>> shortDescription = "To the server"; } }
+    interface radio : MemoInterface connect plant.climate.control.controller.radio to phone.radio;
+    interface wire : MemoInterface connect plant.climate.control.controller.wire to plant.climate.panel.wire;
+    interface toRing : MemoInterface connect plant.climate.control.controller.bus to plant.climate.ring.a;
+    interface fromRing : MemoInterface connect plant.climate.panel.bus to plant.climate.ring.b;
     flow sendReading : LogicalTransfer from plant.climate.control.controller.cable.reading to server.cable.reading {
         @SpectraFlowAssertion { :>> dataClassification = SpectraDataClassificationKind::confidentialData; :>> encryptedInTransit = true; :>> authenticated = false; }
     }

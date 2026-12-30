@@ -19,6 +19,8 @@ function labels(registries: Registries): Map<string, string> {
             if (!relationship.label) continue;
             map.set(relationship.name, relationship.label);
             if (relationship.sysmlName) map.set(relationship.sysmlName, relationship.label);
+            // An `interface` that names no definition is any interface.
+            if (relationship.sysmlName === 'MemoInterface') map.set('interface', relationship.label);
         }
         cache.set(registries, map);
     }

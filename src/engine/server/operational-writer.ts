@@ -66,7 +66,7 @@ export async function writeOperationalWork(projectRoot: string, model: MemoModel
         const add = async (file: string, container: string, text: string) => { const entry = await fileEdit(file); entry.members.set(container, [entry.members.get(container), ontologyNamesShortened(entry.source, text, projectNames)].filter(Boolean).join('\n')); };
         const unique = (container: string, requested: string) => usageNameFor(requested, candidate => Boolean(model.elements[`${container}::${candidate}`])) ?? 'work';
         const attributes = op === 'fields' ? '' : Object.entries(context.fields ?? {}).map(([key, value]) => { if (!fieldsFor[op]?.includes(key)) throw new Error(`This task cannot write ${key}.`); return `attribute :>> ${key} = ${JSON.stringify(value)};`; }).join('\n');
-        const identity = `@memo_core_common::MemoIdentity { :>> label = ${JSON.stringify(name.trim())}; }`;
+        const identity = `@memo_core_elements::MemoIdentity { :>> label = ${JSON.stringify(name.trim())}; }`;
         // An element named in what is written is named as it resolves from where it is written (`reference-names.ts`).
         // One written by this same edit is not in the model yet; it is declared in `home.package`.
         const ref = async (file: string, at: string, id: string, mode: ReferenceMode = 'feature', declaring?: string) => model.elements[id]

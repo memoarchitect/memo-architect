@@ -122,9 +122,12 @@ export interface ContinuePoint {
  * Where this person continues: the step they last opened, when the method still has it at this level; else the
  * first open step among the ones shown. None when nothing is open.
  */
+/** Whether two ids name one step. A choice saved with MEMO 1.x names it in the methodology's package, where all steps were. */
+export const isSameStep = (a: string, b: string | null): boolean => a.split('::').at(-1) === b?.split('::').at(-1);
+
 export function continuePoint(guide: GuideResult | null, lastStep: string | null, shown: readonly GuideStepStatus[]): ContinuePoint | undefined {
     if (!guide) return undefined;
-    const step = (lastStep ? shown.find(candidate => candidate.id === lastStep) : undefined) ?? shown.find(candidate => candidate.state === 'open');
+    const step = (lastStep ? shown.find(candidate => isSameStep(candidate.id, lastStep)) : undefined) ?? shown.find(candidate => candidate.state === 'open');
     const layer = step ? layerOfStep(guide, step.id) : undefined;
     if (!step || !layer) return undefined;
     const steps = stepsOfLayer(guide, layer);

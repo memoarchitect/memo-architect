@@ -9,7 +9,7 @@ const MODEL = `package station {
     item def Reading :> LogicalExchangeItem;
     part station : System { part logger : SoftwareComponent { port up { out item reading : Reading; } } }
     part server : System { port up { in item reading : Reading; } }
-    interface uplink : Interface connect station.logger.up to server.up;
+    interface uplink : MemoInterface connect station.logger.up to server.up;
     part scope : SecurityAssessmentScope { ref :>> assessedSystem = station; ref :>> assessedUnit = station.logger; ref :>> outsideElement = server; }
 }
 `;

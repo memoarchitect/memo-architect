@@ -10,7 +10,7 @@ import { compilerConfigured, examplesPresent, withExample } from '@memoarchitect
 // id a document is written with, alongside the ontology's kinds an interfaces section reads.
 const SOURCE = `package t {
     private import memo_viewpoints_definitions::*;
-    private import memo_core_common::MemoIdentity;
+    private import memo_core_elements::MemoIdentity;
     view vPumpStructure : MemoDiagramView {
         @MemoIdentity { :>> providedId = "VIEW-PUMP-01"; :>> label = "Pump structure"; }
     }

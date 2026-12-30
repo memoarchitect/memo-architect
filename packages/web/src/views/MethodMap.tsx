@@ -18,7 +18,7 @@ import { useNavigate } from 'react-router-dom';
 import { useModelStore } from '../store/model-store';
 import { useGuideEvaluation } from '../lib/use-guide';
 import { stepsForRole, words, type GuideStepStatus } from '../lib/guide-view';
-import { approvalsOf, axesOf, continuePoint, layerOfStep, scopePath, scopeTree, type LayerRow, layerRows } from '../lib/pathways';
+import { approvalsOf, axesOf, continuePoint, isSameStep, layerOfStep, scopePath, scopeTree, type LayerRow, layerRows } from '../lib/pathways';
 import type { WorkspaceScope } from '../lib/workspace-scope';
 import { roleLabel } from '../lib/role-viewpoints';
 import { isFeatureEnabled } from '../config/feature-flags';
@@ -108,7 +108,7 @@ export function MethodMap() {
                 {next && !isFeatureEnabled('next-step') && (
                     <div data-testid="continue-card" style={{ display: 'flex', alignItems: 'center', gap: 16, border: `1.5px solid ${COLOR.accent}`, background: '#fff', borderRadius: 10, padding: '12px 18px', margin: '0 0 14px', maxWidth: 1100 }}>
                         <div style={{ flex: 1, minWidth: 0 }}>
-                            <div style={{ fontSize: 11, color: INK, fontWeight: 600, letterSpacing: '0.06em' }}>{next.step.id === lastStep ? 'CONTINUE WHERE YOU LEFT OFF' : 'A PLACE TO START'}</div>
+                            <div style={{ fontSize: 11, color: INK, fontWeight: 600, letterSpacing: '0.06em' }}>{isSameStep(next.step.id, lastStep) ? 'CONTINUE WHERE YOU LEFT OFF' : 'A PLACE TO START'}</div>
                             <div style={{ fontSize: 16, fontWeight: 700, color: TITLE }}>{next.layer.label} · step {next.number} of {next.of}: {next.step.label ?? next.step.name}</div>
                             {next.step.exitCriteria && <div style={{ fontSize: FONT.xs, color: COLOR.muted }}>Done when: {lowerFirst(next.step.exitCriteria)}</div>}
                         </div>

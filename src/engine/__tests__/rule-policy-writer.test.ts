@@ -150,7 +150,7 @@ describe('insertRulePolicy', () => {
 
 describe('a policy selecting by standard or category', () => {
     const risk = (type: string, over: Partial<EffectiveRule> = {}): EffectiveRule => ({
-        ...rule(type, 'assurance'), subjectPackage: 'memo_assurance_safety_risk',
+        ...rule(type, 'assurance'), subjectPackage: 'memo_assurance_risk',
         enforces: ['memo_std::iso14971::c7'], ...over,
     });
     const set = [risk('HazardRule'), risk('InvRule', { tailoring: 'invariant' }), rule('Other', 'assurance')];
@@ -160,14 +160,14 @@ describe('a policy selecting by standard or category', () => {
 
     it('accepts a selection that reaches a rule it can change', () => {
         expect(checkRulePolicy(bulk, set)).toBeUndefined();
-        expect(checkRulePolicy({ ...bulk, targetStandard: undefined, targetCategory: 'memo_assurance_safety_risk' }, set))
+        expect(checkRulePolicy({ ...bulk, targetStandard: undefined, targetCategory: 'memo_assurance_risk' }, set))
             .toBeUndefined();
     });
 
     it('refuses a selection that reaches nothing, naming the layers that have rules', () => {
         const refusal = checkRulePolicy({ ...bulk, targetStandard: undefined, targetCategory: 'risk' }, set);
         expect(refusal?.code).toBe('selects-no-rule');
-        expect(refusal?.message).toContain('memo_assurance_safety_risk');
+        expect(refusal?.message).toContain('memo_assurance_risk');
         expect(checkRulePolicy({ ...bulk, targetStandard: 'memo_std::other' }, set)?.code).toBe('selects-no-rule');
     });
 
@@ -184,9 +184,9 @@ describe('a policy selecting by standard or category', () => {
         expect(standard).toContain('part policyIso14971 : RulePolicy :> rulePolicy {');
         expect(standard).toContain('ref :>> targetStandard = memo_std::iso14971;');
         expect(standard).not.toContain('targetRule');
-        const category = renderRulePolicy({ ...bulk, targetStandard: undefined, targetCategory: 'memo_assurance_safety_risk' });
-        expect(category).toContain('part policyMemoAssuranceSafetyRisk : RulePolicy');
-        expect(category).toContain('attribute :>> targetCategory = "memo_assurance_safety_risk";');
+        const category = renderRulePolicy({ ...bulk, targetStandard: undefined, targetCategory: 'memo_assurance_risk' });
+        expect(category).toContain('part policyMemoAssuranceRisk : RulePolicy');
+        expect(category).toContain('attribute :>> targetCategory = "memo_assurance_risk";');
     });
 
     it('writes into a project binding, and numbers a policy whose name is taken', () => {

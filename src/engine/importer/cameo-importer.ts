@@ -82,7 +82,7 @@ export interface CameoImportResult {
 const XMI_TYPE_MAP: Record<string, string> = {
     'uml:Class': 'LogicalComponent',
     'uml:Component': 'LogicalComponent',
-    'uml:Interface': 'Interface',
+    'uml:Interface': 'MemoInterface',
     'uml:Port': 'Port',
     'uml:Activity': 'Function',
     'uml:Action': 'Function',
@@ -97,7 +97,7 @@ const XMI_TYPE_MAP: Record<string, string> = {
     'sysml:Requirement': 'Requirement',
     'sysml:ConstraintBlock': 'Constraint',
     'sysml:FlowPort': 'Port',
-    'sysml:InterfaceBlock': 'Interface',
+    'sysml:InterfaceBlock': 'MemoInterface',
     'sysml:ValueType': 'DataType',
 };
 

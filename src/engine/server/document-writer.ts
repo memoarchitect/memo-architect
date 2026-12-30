@@ -30,7 +30,7 @@ export interface DocumentAddRequest {
 
 export interface DocumentAddResult { success: boolean; filePath?: string; error?: string }
 
-const IMPORTS = ['memo_core_common', 'memo_core_dimensions', 'memo_core_enumerations', 'memo_artifacts_configuration_management'];
+const IMPORTS = ['memo_core_elements', 'memo_core_dimensions', 'memo_core_enumerations', 'memo_artifacts_configuration_management'];
 
 /** `B` of `docPlan` → `docPlan_B`; `1.2` → `docPlan_1_2`. */
 const revisionName = (definition: string, revision: string) => `${definition}_${revision.trim().replace(/[^A-Za-z0-9]+/g, '_')}`;

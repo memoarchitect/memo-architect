@@ -76,8 +76,7 @@ export function ontologyAddKindCommand(name: string, options: { layer: string; o
     const content = [
         `package ${namespace} {`,
         openPkgs,
-        `${indent}private import memo::core::common::*;`,
-        `${indent}private import memo::core::enumerations::*;`,
+        `${indent}private import memo::*;`,
         '',
         `${indent}part def ${name} specializes MemoPart {`,
         `${indent}    attribute doc : String;`,
