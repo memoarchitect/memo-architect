@@ -19,6 +19,10 @@ Uses MEMO Ontology and Tools 2.0.0 exactly, and installs them.
 - **The clinical extension no longer brings in the anatomy structures.** `memo upgrade` adds the packages of the body systems to a project that uses them.
 - **`memo upgrade`** moves each MEMO package to its own version and adds the folders of the new packages to a `syside.toml`. The packages share the first number only: see [Versions and releases](https://memoarchitect.com/memo/reference/versions/).
 
+### Corrected
+
+- **A new note, comment or rationale is saved again.** It was refused, because Architect also sent a short description, which these types do not have.
+
 ## 1.2.2
 
 Uses MEMO Ontology and Tools 1.2.2 exactly.
