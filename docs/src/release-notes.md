@@ -6,7 +6,7 @@ Versioned under [semantic versioning](https://semver.org/). From 1.0 a breaking 
 
 Uses MEMO Ontology and Tools 1.3.0 exactly, and installs them. The ontology is now one package for each layer and discipline.
 
-**A project made with 1.2 needs no change.** Its model and its documents give the same result. `memo upgrade` moves its MEMO packages to the versions that were tested together. If the project has a `syside.toml`, the command also adds the folders of the new packages to it.
+**Almost every project made with 1.2 works as it is**, with the same documents. `memo upgrade` makes the few changes that can be needed, which [What stays the same in 1.x](https://memoarchitect.com/memo/reference/stability/) lists. It moves the MEMO packages to the versions that were tested together. If the project has a `syside.toml`, it also adds the folders of the new packages to it.
 
 **Architect always uses the ontology it comes with**, because its pages and documents build on it. That also holds when the `package.json` of a project lists another version. Architect then says which versions the project lists and which are in use, in the terminal and at the top of the app. Your own packages and extensions are read as before. A release opened from the history still uses the versions of that release.
 
