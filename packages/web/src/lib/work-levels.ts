@@ -47,11 +47,9 @@ function edgeIndex(model: MemoModelDTO) {
     };
 }
 
-type Kind = NonNullable<NonNullable<MemoModelDTO['registries']>['kinds']>[number];
-
 /** What a kind says its elements refer to and are made of, its own first and then what it inherits. */
 function declaredFeatures(model: MemoModelDTO, kind: string) {
-    const byName = new Map<string, Kind>((model.registries?.kinds ?? []).map(item => [item.name, item]));
+    const byName = indexKinds(model.registries?.kinds ?? []);
     const features: { name: string; type: string; owned: boolean }[] = [];
     const seen = new Set<string>();
     for (let at = byName.get(kind); at && !seen.has(at.name); at = byName.get(at.superType ?? '')) {

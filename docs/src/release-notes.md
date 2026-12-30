@@ -2,6 +2,15 @@
 
 Versioned under [semantic versioning](https://semver.org/). From 1.0 a breaking change raises the major number, an addition raises the minor and a correction raises the patch. Before 1.0 a breaking change to the ontology raised the minor number. Every release is tagged in the repository. The notes for all three packages are also on [memoarchitect.com/releases.html](https://memoarchitect.com/releases.html).
 
+## 1.2.2
+
+Uses MEMO Ontology and Tools 1.2.2 exactly.
+
+### Corrected
+
+- **A project with anatomy starts and opens pages as fast as others.** Architect 1.2.0 and 1.2.1 also loaded anatomy for words in comments and in quoted text, such as `Head` or `Trunk`. That could be 25,000 types, a start of a minute or more, and pages that stopped responding. Only the structures that the model names are loaded now.
+- **Home and Clinical Procedures** open quickly also in a project that uses thousands of types.
+
 ## 1.2.1
 
 Uses MEMO Ontology and Tools 1.2.1 exactly. The anatomy is now one package per organ system.

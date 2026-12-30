@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <code>memo-architect 1.2.1</code> &middot; MIT &middot; System-as-Code MBSE &middot;
+  <code>memo-architect 1.2.2</code> &middot; MIT &middot; System-as-Code MBSE &middot;
   ISO 14971 &middot; IEC 62304 &middot; IEC 62366 &middot; FDA Cybersecurity &middot; ISO/IEC/IEEE 42010
 </p>
 
@@ -27,7 +27,7 @@
 
 ---
 
-> **1.2.1 Stable Release (SemVer).** Installs matching `@memoarchitect/ontology@1.2.1` and `@memoarchitect/tools@1.2.1` automatically — one install gives you the complete stack.
+> **1.2.2 Stable Release (SemVer).** Installs matching `@memoarchitect/ontology@1.2.2` and `@memoarchitect/tools@1.2.2` automatically — one install gives you the complete stack.
 
 ## MEMO on the web
 
@@ -98,7 +98,7 @@ From any MEMO project directory:
 memo dashboard        # Local browser launcher for Dev, Read-only, Viewer, JupyterLab, and Git SHAs
 memo dev              # Interactive workbench with live reload
 memo dev --read-only  # Live workbench, read-only
-memo dev --at v1.2.1  # Read-only workbench at a Git SHA, tag, or branch
+memo dev --at v1.2.2  # Read-only workbench at a Git SHA, tag, or branch
 memo view             # Dedicated book viewer (chapters, pages, diagrams)
 memo open             # Terminal menu to choose dev, read-only, or viewer
 memo jupyter          # JupyterLab for the project's analysis/ notebooks
