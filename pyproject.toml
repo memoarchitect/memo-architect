@@ -7,7 +7,7 @@ dependencies = ["zensical==0.1.8"]
 
 [tool.pdm.scripts]
 docs-serve = "python -m zensical serve"
-docs-build = "python -m zensical build --clean --strict"
+docs-build = { composite = ["python -m zensical build --clean --strict", "python scripts/add_visit_counter.py docs/dist"] }
 
 [build-system]
 requires = ["pdm-backend"]

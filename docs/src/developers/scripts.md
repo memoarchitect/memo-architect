@@ -48,7 +48,7 @@ Run these from the `memo-architect/` repository root:
 | Script | Command | Purpose |
 |---|---|---|
 | `docs:serve` | `pdm run docs-serve` | Serves this Zensical documentation site locally with live reload. |
-| `docs:build` | `pdm run docs-build` | Builds the documentation site strictly (`python -m zensical build --clean --strict`) into `docs/dist/`. |
+| `docs:build` | `pdm run docs-build` | Builds the documentation site strictly (`python -m zensical build --clean --strict`) into `docs/dist/` and adds the visit counter to its pages. |
 | `version:sync` | `node scripts/sync-version.mjs` | Synchronizes the semantic version from `VERSION` into `package.json`, `pyproject.toml`, `README.md`, and docs. |
 | `version:check` | `node scripts/sync-version.mjs --check` | Verifies all version markers match `VERSION` without modifying files (used in CI). |
 
@@ -68,5 +68,6 @@ Run these from the `memo-architect/` repository root:
 | `scripts/sync-version.mjs` | `node scripts/sync-version.mjs [--check]` | Propagates the version in `VERSION` across `package.json`, `pyproject.toml`, `README.md`, `docs/src/index.md`, and `docs/src/getting-started/installation.md`. |
 | `scripts/tag-version-on-change.mjs` | `node scripts/tag-version-on-change.mjs [before-sha]` | CI helper that creates the `v<VERSION>` Git tag when `VERSION` changes relative to `[before-sha]`. |
 | `scripts/check_docs.py` | `pdm run python scripts/check_docs.py docs/dist memo-architect` | HTML link and anchor checker run against the built Zensical site (`docs/dist/`) to catch broken internal links, missing assets, or invalid fragment anchors. |
+| `scripts/add_visit_counter.py` | `python scripts/add_visit_counter.py docs/dist` | Adds the visit counter to every page of the built documentation, once per page. `docs:build` and the documentation workflow run it. |
 
 See [CLI Reference](../cli/commands.md) for the user-facing `memo-architect` CLI commands.

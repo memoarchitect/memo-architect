@@ -46,6 +46,7 @@ pages:
   script:
     - pip install --quiet "zensical==0.1.8"
     - python -m zensical build --clean --strict
+    - python scripts/add_visit_counter.py docs/dist
     - mv docs/dist public
   artifacts:
     paths:
