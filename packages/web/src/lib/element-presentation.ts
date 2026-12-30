@@ -7,6 +7,7 @@
 // renderer that needs something else adds it beside these, never instead.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { indexKinds } from '@engine/browser';
 import type { MemoModelDTO } from '@engine/browser';
 import { elementColor } from './element-colors';
 import { typeLabel } from './ontology-labels';
@@ -45,7 +46,7 @@ export function ontologyKindOf(
         names = new Set(Object.values(model.elements).filter(item => item.isDefinition).flatMap(item => [item.shortName, item.id.split('::').pop()].filter((name): name is string => !!name)));
         projectDefinitions.set(model, names);
     }
-    const kinds = new Map((registries?.kinds ?? []).map(kind => [kind.name, kind]));
+    const kinds = indexKinds(registries?.kinds ?? []);
     let kind = elementKind.split('::').pop() ?? elementKind;
     for (const seen = new Set<string>(); names.has(kind) && !seen.has(kind);) {
         seen.add(kind);

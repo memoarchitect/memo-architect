@@ -9,7 +9,7 @@ Uses MEMO Ontology and Tools 1.2.2 exactly.
 ### Corrected
 
 - **A project with anatomy starts and opens pages as fast as others.** Architect 1.2.0 and 1.2.1 also loaded anatomy for words in comments and in quoted text, such as `Head` or `Trunk`. That could be 25,000 types, a start of a minute or more, and pages that stopped responding. Only the structures that the model names are loaded now.
-- **Home and Clinical Procedures** open quickly also in a project that uses thousands of types.
+- **Home, Clinical Procedures, Cybersecurity, Requirements and Risk** open quickly also in a project that uses thousands of types.
 
 ## 1.2.1
 

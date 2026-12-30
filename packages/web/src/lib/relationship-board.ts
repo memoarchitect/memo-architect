@@ -9,6 +9,7 @@
 // each with the relationships the ontology allows between the two. Legality is memo-tools' (`legalRelationshipTypes`);
 // this file only arranges. The component renders what it returns.
 import {
+    indexKinds,
     findRelationshipDefinition, isAuthorableRelationship, legalRelationshipTypes,
     type LegalRelationshipOption, type MemoElement, type MemoModelDTO, type MemoRelationship,
     type OntologyRegistriesDTO, type RelationshipDirection,
@@ -153,7 +154,7 @@ const SPECIFIC_SHARE = 0.25;
 
 /** For each kind, how many of the ontology's kinds conform to it (itself and everything below it). */
 function kindCoverage(registries: OntologyRegistriesDTO): Map<string, number> {
-    const kinds = new Map((registries.kinds ?? []).map(kind => [kind.name, kind]));
+    const kinds = indexKinds(registries.kinds ?? []);
     const coverage = new Map<string, number>();
     for (const kind of kinds.values()) {
         for (let name: string | undefined = kind.name, seen = new Set<string>(); name && !seen.has(name); name = kinds.get(name)?.superType?.split('::').pop()) {
