@@ -27,7 +27,7 @@ let container: HTMLElement;
 const rule = (id: string, over: Record<string, unknown> = {}) => ({
     sourceRuleId: id, sourceRuleType: `${id}Rule`, activeRuleId: id, activeRuleType: `${id}Rule`,
     disposition: 'enabled', declaredSeverity: 'error', effectiveSeverity: 'error', tailoring: 'assurance', policyChain: [],
-    subjectPackage: 'memo_assurance_safety_risk', enforces: ['p::iso14971::c7'], ...over,
+    subjectPackage: 'memo_assurance_risk', enforces: ['p::iso14971::c7'], ...over,
 });
 
 beforeEach(() => {
@@ -89,8 +89,8 @@ describe('a policy that selects by layer', () => {
     it('offers the layers that have rules and does not offer to replace a set', () => {
         pick(byLabel('Selects'), 'category');
         expect([...byLabel<HTMLSelectElement>('Layer').options].map(o => o.value))
-            .toEqual(['', 'memo_architecture_logical_structure', 'memo_assurance_safety_risk']);
-        pick(byLabel('Layer'), 'memo_assurance_safety_risk');
+            .toEqual(['', 'memo_architecture_logical_structure', 'memo_assurance_risk']);
+        pick(byLabel('Layer'), 'memo_assurance_risk');
         expect(text()).toContain('Reaches 2 rules');
         expect([...byLabel<HTMLSelectElement>('Disposition').options].map(o => o.value)).not.toContain('replaced');
     });
@@ -99,7 +99,7 @@ describe('a policy that selects by layer', () => {
         useModelStore.setState({ effectiveRules: [rule('CR-ONT-001', { tailoring: 'invariant' })] } as never);
         act(() => { root!.render(createElement(RulePolicyEditor)); });
         pick(byLabel('Selects'), 'category');
-        pick(byLabel('Layer'), 'memo_assurance_safety_risk');
+        pick(byLabel('Layer'), 'memo_assurance_risk');
         pick(byLabel('Rationale'), 'x');
         pick(byLabel('Target methodology file'), 'model/methodology/project.sysml');
         expect(button('Write policy').disabled).toBe(true);

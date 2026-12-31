@@ -772,7 +772,6 @@ export function AnnotationPanel({ subject, flush = false }: { subject: MemoEleme
             file: subject.file || 'model/generated.sysml',
             doc: '',
             attributes: {
-                shortDescription: title,
                 body: body.trim(),
                 author: author.trim() || 'currentReviewer',
                 createdAt: new Date().toISOString(),

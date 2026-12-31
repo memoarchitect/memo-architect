@@ -242,7 +242,7 @@ function bootstrapHome(projectRoot: string, model: MemoModelDTO, diagram: Diagra
         if (sourceFile.startsWith('..') || isAbsolute(sourceFile) || !existsSync(resolve(projectRoot, sourceFile))) return undefined;
         const imports = readFileSync(resolve(projectRoot, sourceFile), 'utf8').split('\n')
             .filter(line => /^\s*(private\s+)?import\s/.test(line)).map(line => line.trim());
-        for (const pkg of ['memo_viewpoints_definitions', 'memo_core_common', 'memo_core_enumerations']) {
+        for (const pkg of ['memo_viewpoints_definitions', 'memo_core_elements', 'memo_core_enumerations']) {
             const statement = `private import ${pkg}::*;`;
             if (!imports.includes(statement)) imports.push(statement);
         }

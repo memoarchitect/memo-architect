@@ -8,6 +8,7 @@ import { createElement } from 'react';
 import { act } from 'react-dom/test-utils';
 import { VersionSelector } from '../components/VersionSelector';
 import { PinnedBanner } from '../components/PinnedBanner';
+import { VersionNotice } from '../components/VersionNotice';
 import { useModelStore } from '../store/model-store';
 
 const opened: Array<{ release?: string; ref?: string }> = [];
@@ -67,6 +68,18 @@ describe('the Version selector', () => {
         useModelStore.setState({ pinned: { kind: 'ref', label: 'main', notARelease: true, workingUrl: 'http://127.0.0.1:3000' } });
         const view = render(() => createElement(VersionSelector));
         expect([...view.querySelectorAll('option')].map(o => o.textContent)).toEqual(['main (not a release)', 'Working']);
+    });
+});
+
+describe('the notice about MEMO versions', () => {
+    it('shows only when the project lists other versions, and can be dismissed', () => {
+        useModelStore.setState({ versionNotice: null });
+        expect(render(() => createElement(VersionNotice)).textContent).toBe('');
+        useModelStore.setState({ versionNotice: 'This project lists other versions. Run `memo upgrade`.' });
+        const view = render(() => createElement(VersionNotice));
+        expect(view.textContent).toContain('Run memo upgrade.');
+        act(() => view.querySelector('button')!.click());
+        expect(useModelStore.getState().versionNotice).toBeNull();
     });
 });
 

@@ -95,6 +95,8 @@ export interface DevServerOptions {
     versions?: import('./version-servers.js').VersionServers;
     /** What a read-only server tells each client about itself. */
     pinned?: import('../protocol/messages.js').PinnedInfo;
+    /** Says that the project lists other versions of the MEMO packages than Architect uses. */
+    versionNotice?: string;
     /** The model the last accepted build made, which the query engines read. */
     memoModel?: () => import('@memoarchitect/tools').MemoModel | undefined;
     /** Whether the last accepted build read the package layout statements are typed by, so an import of it resolves. */
@@ -1852,6 +1854,7 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
                 payload: loadUserPreferences(prefRoot),
                 projectDefaults: loadProjectPreferences(prefRoot),
             }));
+            if (options.versionNotice) ws.send(JSON.stringify({ type: 'versions:notice', payload: { message: options.versionNotice } }));
             if (options.readOnly) ws.send(JSON.stringify({ type: 'pinned:info', payload: options.pinned ?? { kind: 'read-only', label: 'read-only' } }));
         } catch (e) {
             console.error('[Preferences] load failed:', e);

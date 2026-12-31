@@ -1,20 +1,17 @@
-# Medical Modeling Profile
+# Medical device models
 
-`@memoarchitect/medical-modeling-profile` is the standard MEMO profile for medical-device
-projects. It combines the reusable `@memoarchitect/ontology` vocabulary with medical
-modeling rules, viewpoints, archetypes, and project templates.
+The packages of MEMO cover a medical device without a profile of their own: the ontology
+holds the elements, rules and viewpoints, and the methodology selects what a project uses.
 
 ## Package responsibilities
 
 | Package | Responsibility |
 |---|---|
 | `@memoarchitect/ontology` | Element definitions, relationship definitions, shared semantics, native constraints, and reusable viewpoints |
-| `@memoarchitect/medical-modeling-profile` | Medical-device project defaults, archetypes, templates, and profile selection |
 | `@memoarchitect/methodology-default` | General modeling workflow and review gates |
 
-Projects normally select the medical profile natively, in
-`model/methodology/project.sysml` — by importing it and binding it as the
-methodology:
+A project selects its methodology in `model/methodology/project.sysml`, by importing it
+and binding it:
 
 ```sysml
 private import memo_methodology_profiles::*;
@@ -34,7 +31,7 @@ private import memo::*;
 
 ## Modeling coverage
 
-The profile organizes a medical-device model around connected engineering
+MEMO organizes a medical-device model around connected engineering
 concerns.
 
 | Concern | Representative elements | Principal review question |

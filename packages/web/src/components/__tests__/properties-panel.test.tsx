@@ -7,7 +7,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react-dom/test-utils';
 import { MemoryRouter } from 'react-router-dom';
 import type { MemoElement, MemoModelDTO } from '@engine/browser';
-import { UnifiedPropertiesPanel } from '../UnifiedPropertiesPanel';
+import { AnnotationPanel, UnifiedPropertiesPanel } from '../UnifiedPropertiesPanel';
 import { useModelStore } from '../../store/model-store';
 
 const element = { id: 'p::pump', name: 'Pump', kind: 'Subsystem', construct: 'part', layer: 'logical', file: 'model/p.sysml',
@@ -64,4 +64,21 @@ it('shows a refused value with the reason until it is dismissed', () => {
     expect(alert.textContent).toContain('Not a mass.');
     act(() => [...alert.querySelectorAll('button')].find(button => button.textContent === 'Dismiss')!.click());
     expect(container.querySelector('[role="alert"]')).toBeNull();
+});
+
+it.each(['comment', 'note', 'rationale'])('sends a new %s with attributes that its type has', async type => {
+    const createModelElement = vi.fn(() => 'p::new');
+    useModelStore.setState({ createModelElement } as never);
+    act(() => root.render(<AnnotationPanel subject={element} />));
+    const press = (label: RegExp) => act(async () => { [...container.querySelectorAll('button')].find(button => label.test(button.title || (button.textContent ?? '')))!.click(); });
+    await press(new RegExp(`^add ${type}`, 'i'));
+    const body = container.querySelector('textarea')!;
+    act(() => {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(body, 'Text');
+        body.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await press(/^save/i);
+    const [{ attributes }] = createModelElement.mock.calls[0] as unknown as [{ attributes: Record<string, string> }];
+    expect(attributes.body).toBe('Text');
+    expect(Object.keys(attributes)).not.toContain('shortDescription');
 });

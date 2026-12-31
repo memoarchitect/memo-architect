@@ -311,7 +311,7 @@ export function renderSourceImport(
     const all = [...plan.elements, ...withdrawn];
     const text = generateFile(all, [], importPackage(plan.system), {
         imports: [
-            'ScalarValues::*', 'memo_core_semantics::*', 'memo_core_common::MemoIdentity',
+            'ScalarValues::*', 'memo_core_semantics::*', 'memo_core_elements::MemoIdentity',
             ...(links.length > 0 ? ['memo_core_relationships::*'] : []),
             ...kindImports(all, kindRegistry),
         ],

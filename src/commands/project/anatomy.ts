@@ -9,7 +9,7 @@ import chalk from 'chalk';
 
 export function anatomyGenerateCommand(): void {
     console.error(chalk.red('❌ Anatomy is no longer generated: the anatomy package has every class.'));
-    console.error('  A project with generated anatomy: run `memo migrate-packages`. It uses the package instead and deletes what was generated.');
+    console.error('  A project with generated anatomy: run `memo migrate`. It uses the package instead and deletes what was generated.');
     console.error('  A new use of anatomy:             run `memo install @memoarchitect/extension-anatomy`, and import `memo_extension_anatomy_fma::*`.');
     console.error('  Only one organ system:            install its package instead, for example `@memoarchitect/extension-anatomy-cardiovascular`, and import `memo_extension_anatomy_cardiovascular::*`.');
     process.exitCode = 1;

@@ -1,13 +1,13 @@
 [project]
 name = "memo-architect-docs"
-version = "1.2.2"
+version = "2.0.0"
 description = "Documentation for MEMO Architect"
 requires-python = ">=3.11"
 dependencies = ["zensical==0.1.8"]
 
 [tool.pdm.scripts]
 docs-serve = "python -m zensical serve"
-docs-build = "python -m zensical build --clean --strict"
+docs-build = { composite = ["python -m zensical build --clean --strict", "python scripts/add_visit_counter.py docs/dist"] }
 
 [build-system]
 requires = ["pdm-backend"]

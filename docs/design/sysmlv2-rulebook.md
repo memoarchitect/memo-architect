@@ -674,7 +674,7 @@ Below: a single Hazard kind, fully compliant with all rules above. Copy-and-past
 ```sysml
 // ontology/arch/risk.sysml
 library package memo::arch::risk {
-    private import memo::core::common::*;
+    private import memo::core::elements::*;
     private import memo::core::enumerations::*;
     private import memo::core::relationships::*;
     private import ScalarValues::*;

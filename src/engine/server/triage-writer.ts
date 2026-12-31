@@ -52,7 +52,7 @@ export async function writeTriage(
         const text = (key: string, value: string | undefined) => value?.trim() ? `    attribute :>> ${key} = ${JSON.stringify(value.trim())};` : '';
         const doc = (value: string | undefined) => value?.trim() ? `    doc /* ${value.trim().replace(/\*\//g, '* /')} */` : '';
         const block = (head: string, ...lines: string[]) => `${head} {\n${lines.filter(Boolean).join('\n')}\n}`;
-        const identity = (label: string) => `    @memo_core_common::MemoIdentity { :>> label = ${JSON.stringify(label)}; }`;
+        const identity = (label: string) => `    @memo_core_elements::MemoIdentity { :>> label = ${JSON.stringify(label)}; }`;
         // A system is scoped to by where it is used; its definition is never the end of a link.
         const systemUsage = (id: string | undefined) => {
             const usages = Object.entries(model.workspaceMembership?.definitionOf ?? {}).filter(([, definition]) => definition === id).map(([usage]) => usage);

@@ -11,16 +11,16 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import {
     loadTemplate, resolveTemplatePath, listBuiltinTemplates,
-    findVendorTemplatesDir, resetVendorTemplatesDirCache,
+    findVendorTemplatesDirs, resetVendorTemplatesDirCache,
 } from '../dhf/template-resolver.js';
 
 beforeEach(() => resetVendorTemplatesDirCache());
 
 describe('vendor template resolution', () => {
-    it('finds the ontology dhf-templates directory', () => {
-        const dir = findVendorTemplatesDir();
-        expect(dir).toBeTruthy();
-        expect(dir).toMatch(/src[/\\]artifacts[/\\]templates[/\\]dhf$/);
+    it('finds the template folder of every ontology package that has one', () => {
+        const dirs = findVendorTemplatesDirs();
+        expect(dirs.length).toBeGreaterThan(1);
+        for (const dir of dirs) expect(dir).toMatch(/[/\\]templates[/\\]dhf$/);
     });
 
     it('loads a template by standard-prefixed id', () => {
@@ -37,6 +37,7 @@ describe('vendor template resolution', () => {
     it('lists the ontology template catalog', () => {
         const all = listBuiltinTemplates();
         expect(all.length).toBeGreaterThan(30);
+        expect(new Set(all.map(template => template.id)).size).toBe(all.length);
     });
 
     it('prefers an explicit custom template directory', () => {

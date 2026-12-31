@@ -7,7 +7,6 @@ repo_name: memoarchitect/memo-architect
 
 theme:
   name: material
-  custom_dir: overrides
   font:
     text: Nunito
     code: JetBrains Mono

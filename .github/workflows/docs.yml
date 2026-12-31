@@ -5,7 +5,6 @@ on:
     paths:
       - "docs/src/**"
       - "mkdocs.yml"
-      - "overrides/**"
       - "pyproject.toml"
       - "pdm.lock"
       - "sysml_highlight.py"
@@ -28,14 +27,15 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: python -m pip install zensical==0.1.8
       - run: python -m zensical build --clean --strict
+      - run: python scripts/add_visit_counter.py docs/dist
       - run: python scripts/check_docs.py docs/dist memo-architect
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
           path: docs/dist
@@ -52,4 +52,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

@@ -84,7 +84,7 @@ const EA_TYPE_MAP: Record<string, string> = {
     'Action': 'Function',
     'UseCase': 'UseCase',
     'Actor': 'Stakeholder',
-    'Interface': 'Interface',
+    'Interface': 'MemoInterface',
     'Port': 'Port',
     'Package': 'Package',
     'Node': 'PhysicalNode',
@@ -154,7 +154,7 @@ const EA_STEREOTYPE_MAP: Record<string, string> = {
     'Subsystem': 'Subsystem',
     'Component': 'LogicalComponent',
     'Function': 'Function',
-    'Interface': 'Interface',
+    'Interface': 'MemoInterface',
     'PhysicalNode': 'PhysicalNode',
     // Clinical
     'IntendedUse': 'IntendedUse',

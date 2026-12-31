@@ -78,7 +78,7 @@ async function run(cwd: string, args: string[]): Promise<string> {
 /** The packages the record's text names: its kind and links, its status, its identity, and features. */
 export function releaseImports(request: ReleaseCreateRequest): string[] {
     return [
-        'memo_core_common', 'memo_core_dimensions', 'memo_artifacts_configuration_management',
+        'memo_core_elements', 'memo_core_dimensions', 'memo_artifacts_configuration_management',
         ...(request.features && request.features.length > 0 ? ['memo_architecture_variability'] : []),
     ];
 }

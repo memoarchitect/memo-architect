@@ -100,7 +100,7 @@ describe('E2E: memo init → validate → export', () => {
         expect(config).toMatchObject({ name: 'test-device' });
         expect(config.type).toBeUndefined();
         expect(config.extends).toBeUndefined();
-        expect(readFileSync(architecturePath, 'utf-8')).toContain('private import memo_architecture_logical_structure::*');
+        expect(readFileSync(architecturePath, 'utf-8')).toContain('private import memo::*');
 
         // The native entrypoint carries the imports and the binding.
         const entrypointPath = join(projectDir, 'model', 'methodology', 'project.sysml');
@@ -108,7 +108,7 @@ describe('E2E: memo init → validate → export', () => {
         const entrypoint = readFileSync(entrypointPath, 'utf-8');
         expect(entrypoint).toContain('ModelMethodBinding');
         expect(entrypoint).toContain('ref :>> selectedMethodology');
-        expect(entrypoint).toContain('private import memo_methodology_profiles::*;');
+        expect(entrypoint).toContain('private import memo_methodology::*;');
 
         expect(existsSync(join(projectDir, 'memo.lock.yaml'))).toBe(true);
         const lock = readFileSync(join(projectDir, 'memo.lock.yaml'), 'utf-8');
@@ -158,7 +158,7 @@ describe('E2E: memo init → validate → export', () => {
 
         // SysML should import the ontology
         const sysml = readFileSync(join(projectDir, 'model', 'systems', 'product', 'arch', 'logical', 'system.sysml'), 'utf-8');
-        expect(sysml).toContain('private import memo_architecture_logical_structure::*');
+        expect(sysml).toContain('private import memo::*');
 
         expect(existsSync(join(projectDir, 'memo.lock.yaml'))).toBe(true);
         expect(readFileSync(join(projectDir, 'memo.lock.yaml'), 'utf-8')).not.toContain('test-core-device');
@@ -252,9 +252,9 @@ describe('E2E: ontology lock + change detection', () => {
         writeFileSync(join(projectDir, 'model', 'methodology', 'project.sysml'), `
 package lock_test_project {
     private import memo_core_enumerations::*;
-    private import memo_methodology_core::*;
+    private import memo_methodology_definitions::*;
     private import memo_methodology_profiles::*;
-    private import memo_core_common::*;
+    private import memo_core_elements::*;
     private import lock_test_model::*;
 
     part projectBinding : ModelMethodBinding {
@@ -268,8 +268,8 @@ package lock_test_project {
 
         writeFileSync(join(projectDir, 'model', 'device.sysml'), `
 package lock_test_model {
-    private import memo_core_common::*;
-    private import memo_architecture_logical_structure::*;
+    private import memo_core_elements::*;
+    private import memo::*;
     part def LockTestSystem specializes System {
         @MemoIdentity { :>> providedId = "SYS-LOCK"; :>> label = "Lock Test"; }
     }
@@ -369,7 +369,7 @@ describe('E2E: custom model validation', () => {
     let projectDir: string;
 
     beforeAll(() => {
-        // Create a test project inside the monorepo so config resolution finds @memoarchitect/medical-modeling-profile
+        // Create a test project inside the monorepo so config resolution finds the MEMO packages
         projectDir = join(WORKSPACE, '.test-custom-device-' + process.pid);
         rmSync(projectDir, { recursive: true, force: true });
         mkdirSync(projectDir, { recursive: true });
@@ -381,9 +381,9 @@ describe('E2E: custom model validation', () => {
         writeFileSync(join(projectDir, 'model', 'methodology', 'project.sysml'), `
 package custom_device_project {
     private import memo_core_enumerations::*;
-    private import memo_methodology_core::*;
+    private import memo_methodology_definitions::*;
     private import memo_methodology_profiles::*;
-    private import memo_core_common::*;
+    private import memo_core_elements::*;
     private import custom_device_model::*;
 
     part projectBinding : ModelMethodBinding {
@@ -398,8 +398,8 @@ package custom_device_project {
         // Write a SysML model with elements and a traced relationship
         writeFileSync(join(projectDir, 'model', 'device.sysml'), `
 package custom_device_model {
-    private import memo_core_common::*;
-    private import memo_architecture_logical_structure::*;
+    private import memo_core_elements::*;
+    private import memo::*;
     private import memo_assurance_requirements::*;
 
     part mySystem : System {
@@ -638,7 +638,7 @@ describe('DD-3: kpar round-trip (temperature-alarm)', () => {
 
 describe('DD-5: publish (a dry run)', () => {
     it('memo publish succeeds for ontology', () => {
-        const pkgDir = join(resolveContentPackageRoot(), 'ontology');
+        const pkgDir = join(resolveContentPackageRoot(), 'packages/ontology');
         const output = run('publish --package @memoarchitect/ontology --toolchain.packager=sysand', pkgDir);
         expect(output).toContain('PASS');
         expect(output).toContain('.kpar');
@@ -782,7 +782,7 @@ describe('I-1: memo new kind', () => {
         const content = readFileSync(outPath, 'utf-8');
         expect(content).toContain('part def MyHazard specializes MemoPart');
         expect(content).toContain('package risk {');
-        expect(content).toContain('private import memo::core::common::*;');
+        expect(content).toContain('private import memo::*;');
     });
 
     it('supports nested layer paths', () => {

@@ -61,7 +61,7 @@ describe.runIf(compilerConfigured && examplesPresent)('guided operational author
             const written = readFileSync(join(root, file), 'utf8');
             expect(written).toMatch(/\n {4}use case monitorCondition : OperationalUseCase \{\n {8}@MemoIdentity \{ :>> label = "Monitor condition"; \}\n/);
             expect(written).toMatch(/\n( +)action readSignal : OperativeAction \{\n\1 {4}@MemoIdentity \{ :>> label = "Read signal"; \}\n\1\}/);
-            expect(written).not.toMatch(/: memo_architecture_|@memo_core_common::/);
+            expect(written).not.toMatch(/: memo_architecture_|@memo_core_elements::/);
             expect(written).not.toMatch(/\n[ \t]+\n/);
             expect(written).not.toMatch(/\b(use case|action|part) [A-Za-z0-9]*_/);
             // What one step passes to the next is an output, an input and the flow that joins them.

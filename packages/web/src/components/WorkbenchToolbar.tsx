@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { useModelStore } from '../store/model-store';
 import { PinnedBanner } from './PinnedBanner';
+import { VersionNotice } from './VersionNotice';
 import { ARCHITECT_VERSION } from '../config/app-version';
 import { SidebarIcon } from './sidebar-icons';
 
@@ -109,6 +110,7 @@ export function WorkbenchToolbar({ drawerButton, children, explorerTool, health 
             </div>
         )}
         <PinnedBanner />
+        <VersionNotice />
         </>
     );
 }

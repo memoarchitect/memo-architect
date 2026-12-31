@@ -127,7 +127,7 @@ export function renderRule(request: NewRuleRequest, indent = '    '): { imports:
     const imports = [
         'memo_core_consistency_rules::*',
         'memo_core_enumerations::*',
-        'memo_core_common::MemoIdentity',
+        'memo_core_elements::MemoIdentity',
     ];
     const lines = [
         `${indent}constraint def ${request.typeName} :> MemoConsistencyRule {`,

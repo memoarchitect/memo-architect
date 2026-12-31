@@ -231,7 +231,7 @@ export function spectraSysml(
             if (path === textualName(id)) loose.push(path);
             for (const { end, unit } of joined) {
                 portOf(unit, id);
-                links.push(`interface ${textualName(own(`${id} to ${end}`))} : Interface connect ${unit.path}.${textualName(id)} to ${path}.${textualName(tidy(end))};`);
+                links.push(`interface ${textualName(own(`${id} to ${end}`))} : MemoInterface connect ${unit.path}.${textualName(id)} to ${path}.${textualName(tidy(end))};`);
                 declared++;
             }
             if (protocol) leave('Channels', 'network protocol', count => `${count} ${count === 1 ? 'network names' : 'networks name'} a protocol, which MEMO states on a link`);
@@ -243,7 +243,7 @@ export function spectraSysml(
         const id = own(name);
         for (const { unit } of joined) portOf(unit, id, wireless === 'true' ? 'WirelessPort' : '');
         const members = [identity(id, name, purpose), protocol && `attribute :>> protocol = ${text(protocol)};`].filter(Boolean);
-        links.push(`interface ${textualName(id)} : Interface connect ${joined.map(({ unit }) => `${unit.path}.${textualName(id)}`).join(' to ')}${members.length ? ` { ${members.join(' ')} }` : ';'}`);
+        links.push(`interface ${textualName(id)} : MemoInterface connect ${joined.map(({ unit }) => `${unit.path}.${textualName(id)}`).join(' to ')}${members.length ? ` { ${members.join(' ')} }` : ';'}`);
         channels.set(name, { path: id, ports: joined.filter(({ unit }) => unit.inside).map(({ unit }) => `${unit.path}.${textualName(id)}`) });
         declared++;
     }

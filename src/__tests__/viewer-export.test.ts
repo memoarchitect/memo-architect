@@ -69,8 +69,9 @@ describe.skipIf(!built)('viewer export', () => {
         await viewer.exportViewer({ out, projects: [moved] });
         const exported = readFileSync(join(out, 'models', `${first.slug}.js`), 'utf8');
         expect(exported).toContain('"sourceUri":"model/');
-        expect(exported).toContain('"sourceUri":"@memoarchitect/ontology/');
-        for (const path of [dir, ontology]) {
+        // A library file is named by its package, whichever of MEMO's it is in.
+        expect(exported).toMatch(/"sourceUri":"@memoarchitect\/[a-z-]+\/src\//);
+        for (const path of [dir, ontology, 'node_modules']) {
             for (const spelling of [path, path.replaceAll('\\', '/')]) {
                 expect(exported.includes(JSON.stringify(spelling).slice(1, -1))).toBe(false);
             }

@@ -2,6 +2,27 @@
 
 Versioned under [semantic versioning](https://semver.org/). From 1.0 a breaking change raises the major number, an addition raises the minor and a correction raises the patch. Before 1.0 a breaking change to the ontology raised the minor number. Every release is tagged in the repository. The notes for all three packages are also on [memoarchitect.com/releases.html](https://memoarchitect.com/releases.html).
 
+## 2.0.0
+
+Uses MEMO Ontology and Tools 2.0.0 exactly, and installs them.
+
+**Update a project with `memo upgrade`.** It brings a project from any 1.x version to 2.0, makes the changes the new ontology needs, and lists each one. Commit your project first. [Moving to 2.0](https://memoarchitect.com/memo/reference/stability/#moving-to-20) lists the names that changed. A project that imports `memo::*` and uses the common types needs no change.
+
+**The pages and what they do are the same.** Nothing was removed from Architect.
+
+### Changed
+
+- **The ontology is organized as the MEMO V-model**: the five layers from operational to realization, the five disciplines, and one package for each. `import memo::*` still brings in all of it, now with clinical procedures and the extended risk records.
+- **Architect always uses the ontology it comes with**, because its pages and documents build on it. That also holds when the `package.json` of a project lists another version. Architect then says which versions the project lists and which are in use, in the terminal and at the top of the app. Your own packages and extensions are read as before. A release opened from the history still uses the versions of that release.
+- **Residual risk is checked** also when a `Risk` states its residual estimate itself. A project can have new findings from the three rules on residual risk.
+- **Document templates** come from the package of their layer or discipline. The template ids are the same.
+- **The clinical extension no longer brings in the anatomy structures.** `memo upgrade` adds the packages of the body systems to a project that uses them.
+- **`memo upgrade`** moves each MEMO package to its own version and adds the folders of the new packages to a `syside.toml`. The packages share the first number only: see [Versions and releases](https://memoarchitect.com/memo/reference/versions/).
+
+### Corrected
+
+- **A new note, comment or rationale is saved again.** It was refused, because Architect also sent a short description, which these types do not have.
+
 ## 1.2.2
 
 Uses MEMO Ontology and Tools 1.2.2 exactly.

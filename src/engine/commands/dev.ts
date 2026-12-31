@@ -203,7 +203,9 @@ export async function devCommand(options: {
         process.exit(1);
     }
     if (lockCheck.locked) {
-        console.log(chalk.gray(`Ontology: locked to ${lockCheck.locked.ontology} v${lockCheck.locked.version}`));
+        const { version } = lockCheck.locked;
+        const used = lockCheck.current?.version;
+        console.log(chalk.gray(`Ontology: locked to ${lockCheck.locked.ontology} v${version}${used && used !== version ? `, read with v${used}` : ''}`));
     }
 
     // Load + freeze ontology registries — no mid-session mutation
@@ -677,6 +679,7 @@ export async function devCommand(options: {
         versions,
         readOnly: options.readOnly,
         pinned: options.pinned,
+        versionNotice: nativeResolution.diagnostics.find(({ code }) => code === 'project-lists-other-versions')?.message,
         preferencesRoot: options.preferencesRoot,
         port,
         projectRoot: cwd,

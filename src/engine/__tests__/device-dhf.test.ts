@@ -21,7 +21,7 @@ describe.runIf(compilerConfigured && examplesPresent)('the design history of a r
         // One view, so a document's diagram reference has something to resolve in the release it is drawn from.
         repo = createFamilyRepo({ 'model/catalog/views/device_dhf_view.sysml': `package robot_cell_family_device_dhf_view {
     private import memo_viewpoints_definitions::*;
-    private import memo_core_common::MemoIdentity;
+    private import memo_core_elements::MemoIdentity;
     view someView : MemoDiagramView {
         @MemoIdentity { :>> label = "Some view"; }
     }

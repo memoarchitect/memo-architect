@@ -2,10 +2,11 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig, searchForWorkspaceRoot } from 'vite';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
-import { readFileSync, readdirSync, realpathSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 const require = createRequire(import.meta.url);
 import react from '@vitejs/plugin-react';
+import { dhfTemplates } from './dhf-templates.plugin';
 
 /**
  * A hash of every source file that can change how a diagram is arranged or routed. It changes when that code does
@@ -29,7 +30,7 @@ export default defineConfig({
     // Exported sites can be mounted under a project subdirectory.
     base: './',
     root: fileURLToPath(new URL('.', import.meta.url)),
-    plugins: [react()],
+    plugins: [react(), dhfTemplates()],
     // Identifies the layout code to the layout answers kept in the browser (`diagram/layout-answers.ts`): code that
     // arranges or routes differently must not read back answers another version stored.
     // The version of Architect itself, from its package.json, shown beside the logo in the top bar.
@@ -53,12 +54,10 @@ export default defineConfig({
         port: 3000,
         // pnpm can hoist the worker above Architect's own workspace boundary.
         // Permit that dependency explicitly so ELK workers load in worktrees.
-        // The ontology's `?raw` templates need the same when it is linked to a checkout.
         fs: {
             allow: [
                 searchForWorkspaceRoot(fileURLToPath(new URL('.', import.meta.url))),
                 dirname(require.resolve('elkjs/package.json')),
-                realpathSync(fileURLToPath(new URL('../../node_modules/@memoarchitect/ontology', import.meta.url))),
             ],
         },
         watch: {

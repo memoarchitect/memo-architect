@@ -47,7 +47,7 @@ export async function createRealizingPart(
         const definition = kindDefinition?.(kind.name) ?? kind.name;
         const type = model.elements[definition] ? referenceName(model, definition, { at: home.package, source }, 'qualified') : definition;
         const site = { at: container, source };
-        const part = `part ${declared} : ${type} {\n    @memo_core_common::MemoIdentity { :>> label = ${JSON.stringify(name.trim())}; }\n}`;
+        const part = `part ${declared} : ${type} {\n    @memo_core_elements::MemoIdentity { :>> label = ${JSON.stringify(name.trim())}; }\n}`;
         const link = `allocation : memo_architecture_realization_deployment::RealizedBy allocate ${referenceName(withPart, realized.id, site)} to ${referenceName(withPart, elementId, site)};`;
         const names = projectDefinitionNames(model);
         const members = new Map<string, string>([[home.package, ontologyNamesShortened(source, part, names)]]);

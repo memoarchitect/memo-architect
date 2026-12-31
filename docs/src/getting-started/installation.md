@@ -2,7 +2,7 @@
 
 Install MEMO Architect globally to work on any project, or run from a source checkout if you are contributing to Architect itself.
 
-*(Version 1.2.2 at the time of writing.)*
+*(Version 2.0.0 at the time of writing.)*
 
 ## Option A: Install from npm (Recommended)
 

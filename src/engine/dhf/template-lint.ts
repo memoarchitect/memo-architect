@@ -18,7 +18,7 @@
 
 import { readFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
-import { parseFrontmatter, findVendorTemplatesDir, listBuiltinTemplates } from './template-resolver.js';
+import { parseFrontmatter, findVendorTemplatesDirs, listBuiltinTemplates } from './template-resolver.js';
 import {
     parseMemoQuery, validateQuerySpec, parseWhereClause, unqualifyEnum, selectsInterfaces,
     selectsDiagram, selectsExchanges, htmlCommentRanges, isCommentedOut, selectsRelationships, kindList, exceptList,
@@ -468,13 +468,13 @@ function lintIncludes(
     templateId: string,
     file: string,
     body: string,
-    templatesDir: string,
+    templatesDirs: readonly string[],
     findings: LintFinding[],
 ): void {
     for (const m of body.matchAll(INCLUDE_RE)) {
         const target = m[1].trim();
         const rel = target.endsWith('.md') ? target : `${target}.md`;
-        const candidates = [join(templatesDir, rel), join(dirname(file), rel)];
+        const candidates = [...templatesDirs.map(dir => join(dir, rel)), join(dirname(file), rel)];
         if (!candidates.some(existsSync)) {
             findings.push({
                 severity: 'error', template: templateId, file, rule: 'unresolved-include',
@@ -497,7 +497,7 @@ export function lintTemplateContent(
     file: string,
     raw: string,
     options: LintOptions = {},
-    templatesDir?: string,
+    templatesDirs?: readonly string[],
 ): LintFinding[] {
     const findings: LintFinding[] = [];
     const { frontmatter, body } = parseFrontmatter(raw);
@@ -567,15 +567,15 @@ export function lintTemplateContent(
         }
     }
 
-    if (templatesDir) lintIncludes(templateId, file, body, templatesDir, findings);
+    if (templatesDirs) lintIncludes(templateId, file, body, templatesDirs, findings);
 
     return findings;
 }
 
 export function lintTemplates(options: LintOptions = {}): LintReport {
     const findings: LintFinding[] = [];
-    const templatesDir = findVendorTemplatesDir();
-    if (!templatesDir) {
+    const templatesDirs = findVendorTemplatesDirs();
+    if (templatesDirs.length === 0) {
         return {
             findings: [{
                 severity: 'error', template: '(none)', file: '(none)', rule: 'no-templates',
@@ -601,7 +601,7 @@ export function lintTemplates(options: LintOptions = {}): LintReport {
             continue;
         }
 
-        findings.push(...lintTemplateContent(tpl.id, tpl.path, raw, options, templatesDir));
+        findings.push(...lintTemplateContent(tpl.id, tpl.path, raw, options, templatesDirs));
     }
 
     return {

@@ -53,7 +53,7 @@ Run the commands from your project root (the directory containing `model/methodo
 | `memo status get \| set` | Read or update element lifecycle status (`proposed`, `inReview`, `reviewed`, `released`). |
 | `memo element identities \| write` | Inspect stable element identities or write element updates. |
 | `memo interfaces <a> <b>` | Query every interface between two parts across any layer. |
-| `memo migrate-packages [dir]` | Move a project from before 1.2 to the separate packages: imports, dependencies and anatomy. |
+| `memo migrate [dir]` | Change a project made with an older MEMO to fit the installed version. `memo upgrade` runs it. `--dry-run` lists the changes only. |
 | `memo new requirement \| rule \| kind \| package \| plugin` | Scaffold EARS requirements, rules, ontology kinds, packages, or plugins. |
 | `memo ids rebase` | Renumber colliding IDs across Git branches. |
 | `memo migrate-layout` | Migrate legacy `.viewlayout` sidecars into native SysML views. |

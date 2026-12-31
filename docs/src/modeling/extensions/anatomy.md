@@ -36,7 +36,7 @@ Only the classes a model reaches are loaded, so the size of the package does not
 
 ## Projects from before 1.2
 
-Up to 1.1 a project generated its own anatomy into `memo_packages/`. `memo upgrade`, or `memo migrate-packages` on its own, moves it to the package and deletes the generated folder. `AnatomySelector` still resolves, but selects nothing.
+Up to 1.1 a project generated its own anatomy into `memo_packages/`. `memo upgrade`, or `memo migrate` on its own, moves it to the package and deletes the generated folder. The command also removes an `AnatomySelector`, which has selected nothing since 1.2.
 
 !!! note "Attribution"
     The anatomy vocabulary is derived from the Foundational Model of Anatomy (FMA) 5.1.0 by the Structural Informatics Group, University of Washington, under CC BY 4.0. The package carries the notice.

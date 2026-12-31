@@ -610,6 +610,8 @@ export interface ModelState {
     // ─── Versions: the working model, a pinned release, or an unreleased ref ───
     /** Set when this server is a read-only view of a pinned release or ref. */
     pinned: PinnedInfo | null;
+    /** Says that the project lists other versions of the MEMO packages than Architect uses. */
+    versionNotice: string | null;
     /** The latest tag and the tip of the current branch, offered as unreleased versions. */
     versionRefs: { name: string; kind: 'tag' | 'branch'; commit: string; label: string }[];
     /** What is being opened (a record id or a ref), while the server prepares it. */
@@ -923,6 +925,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
     guide: null,
     setGuide: (guide) => set({ guide }),
     pinned: null,
+    versionNotice: null,
     versionRefs: [],
     versionOpening: null,
     versionError: null,

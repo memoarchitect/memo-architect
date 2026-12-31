@@ -223,7 +223,7 @@ function scaffoldProfile(dir: string, name: string, extendsPackage?: string): vo
     // The KerML evaluator (memo validate / memo rules check) runs these directly — no
     // proprietary rule format. Rule metadata travels as plain attribute members.
     const rulesSysml = `// Consistency rules for ${name} — native SysML v2 constraints.
-// See @memoarchitect/medical-modeling-profile for examples.
+// See the rules/ folders of the MEMO packages for examples.
 package ${name.replace(/^@[^/]+\//, '').replace(/-/g, '_')}_Rules {
     // Example: every Requirement must trace to at least one stakeholder need.
     // constraint def requirementTraceRule {

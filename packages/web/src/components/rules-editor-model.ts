@@ -230,7 +230,7 @@ const FRIENDLY_LAYER_LABELS: Record<string, string> = {
     memo_architecture_implementation_ui: 'UI Screens',
     memo_architecture_realization: 'Realization',
     memo_assurance_requirements: 'Requirements',
-    memo_assurance_safety_risk: 'Safety & Risk',
+    memo_assurance_risk: 'Safety & Risk',
     memo_assurance_cybersecurity: 'Cybersecurity',
     memo_assurance_human_factors: 'Human Factors',
     memo_assurance_verification_validation: 'Verification & Validation',
@@ -240,7 +240,7 @@ const FRIENDLY_LAYER_LABELS: Record<string, string> = {
     memo_middleware_messaging: 'Messaging Middleware',
 };
 
-/** Human-readable group title for a rule layer namespace (e.g. `memo_assurance_safety_risk` → "Safety & Risk"). */
+/** Human-readable group title for a rule layer namespace (e.g. `memo_assurance_risk` → "Safety & Risk"). */
 export function layerLabel(layer: string): string {
     const exact = FRIENDLY_LAYER_LABELS[layer];
     if (exact) return exact;

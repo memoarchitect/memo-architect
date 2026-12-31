@@ -56,7 +56,7 @@ describe.runIf(compilerConfigured && examplesPresent)('the Guide on a model (T10
                 SosArchitecture: 'done', SosHazards: 'open',
             });
             expect(result.steps.find(s => s.name === 'stepSosContext')!.reasons).toEqual(['SystemUsageHasDefinitionRule: 1 finding(s)']);
-            expect(result.next).toBe('memo_methodology_profiles::stepSosContext');
+            expect(result.next).toBe('memo_modeling_steps_logical::stepSosContext');
             expect(result.steps.find(s => s.name === 'stepSosFunctions')!.reasons).toEqual(['no FunctionalFlow yet']);
         }, 'multi-system');
     }, 180_000);
@@ -122,7 +122,7 @@ describe.runIf(compilerConfigured && examplesPresent)('the Guide on a model (T10
             // The manipulator's is not done. It follows the base method's last step, which is reported, not waited on.
             expect(review('ManipulatorSystem')).toMatchObject({
                 state: 'open', reasons: ['SafetyCriticalFunctionVerifiedRule: 1 finding(s)'],
-                predecessors: ['memo_methodology_profiles::stepSysRelease'],
+                predecessors: ['memo_modeling_steps_assurance::stepSysRelease'],
             });
         }, 'multi-system');
     }, 180_000);

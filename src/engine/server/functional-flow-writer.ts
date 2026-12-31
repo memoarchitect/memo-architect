@@ -89,7 +89,7 @@ export async function writeFunctionalFlow(projectRoot: string, model: MemoModelD
                 const ownPackage = (flow ?? root!).package;
                 const path = elementPath(fn.id, model);
                 const performed = ownPackage && path.startsWith(`${ownPackage}::`) ? path.slice(ownPackage.length + 2) : path;
-                declarations.push(`perform action ${stepName} : memo_architecture_functional_functions::SystemFunction :> ${performed} {\n    @memo_core_common::MemoIdentity { :>> label = ${JSON.stringify(fn.name)}; }\n}`);
+                declarations.push(`perform action ${stepName} : memo_architecture_functional_functions::SystemFunction :> ${performed} {\n    @memo_core_elements::MemoIdentity { :>> label = ${JSON.stringify(fn.name)}; }\n}`);
             }
         }
         // What passes along each arrow. An exchange that already joins the same two steps with the same item is kept as written.
@@ -123,7 +123,7 @@ export async function writeFunctionalFlow(projectRoot: string, model: MemoModelD
                 else {
                     const name = definitionNameFor(label, candidate => Boolean(model.elements[`${homePackage}::${candidate}`]) || [...itemNames.values()].includes(`${homePackage}::${candidate}`))!;
                     itemId = `${homePackage}::${name}`; itemNames.set(label.toLowerCase(), itemId);
-                    newItems.push(`item def ${name} specializes memo_architecture_implementation_software_interfaces::InterfaceItem {\n    @memo_core_common::MemoIdentity { :>> label = ${JSON.stringify(label)}; }\n}`);
+                    newItems.push(`item def ${name} specializes memo_architecture_implementation_software_interfaces::InterfaceItem {\n    @memo_core_elements::MemoIdentity { :>> label = ${JSON.stringify(label)}; }\n}`);
                 }
             }
             const itemName = model.elements[itemId]?.shortName ?? itemId.split('::').pop()!;
@@ -170,7 +170,7 @@ export async function writeFunctionalFlow(projectRoot: string, model: MemoModelD
                 : ontologyNamesShortened(source, text, definitions).split('\n').map(line => memberIndent + line).join('\n'));
             bodyEdits.push({ start: node.body.open, end: node.body.close, text: body.trimEnd() + '\n' + members.join('\n') + '\n' + flowIndent });
         } else {
-            add(home.file, root!.id, ontologyNamesShortened(source, `action ${flowName} : memo_architecture_functional_functions::FunctionalFlow {\n    @memo_core_common::MemoIdentity { :>> label = ${JSON.stringify(name.trim())}; }\n    action nominal[0..1] : memo_architecture_functional_functions::FunctionalScenario {\n        @memo_core_common::MemoIdentity { :>> label = "Nominal scenario"; }\n${block.split('\n').map(line => `        ${line}`).join('\n')}\n    }\n}`, definitions));
+            add(home.file, root!.id, ontologyNamesShortened(source, `action ${flowName} : memo_architecture_functional_functions::FunctionalFlow {\n    @memo_core_elements::MemoIdentity { :>> label = ${JSON.stringify(name.trim())}; }\n    action nominal[0..1] : memo_architecture_functional_functions::FunctionalScenario {\n        @memo_core_elements::MemoIdentity { :>> label = "Nominal scenario"; }\n${block.split('\n').map(line => `        ${line}`).join('\n')}\n    }\n}`, definitions));
         }
         for (const text of newItems) add(home.file, homePackage!, text);
         for (const [id, parameters] of parameterAdds) {

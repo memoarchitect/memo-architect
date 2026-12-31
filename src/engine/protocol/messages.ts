@@ -115,6 +115,7 @@ export type ServerMessage =
     | SourceChangedMessage
     | PinnedInfoMessage
     | VersionsUpdateMessage
+    | VersionNoticeMessage
     | VersionReadyMessage
     | VersionErrorMessage
     | ReleaseDiffResultMessage
@@ -130,6 +131,12 @@ export type ServerMessage =
 export interface PinnedInfoMessage {
     type: 'pinned:info';
     payload: PinnedInfo;
+}
+
+/** The project lists other versions of the MEMO packages than Architect uses. */
+export interface VersionNoticeMessage {
+    type: 'versions:notice';
+    payload: { message: string };
 }
 
 /** The unreleased refs a Version selector offers; the releases come from the model itself. */
